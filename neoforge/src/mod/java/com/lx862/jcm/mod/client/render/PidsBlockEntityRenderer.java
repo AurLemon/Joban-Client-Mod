@@ -1,0 +1,944 @@
+package com.lx862.jcm.mod.client.render;
+
+import com.lx862.jcm.mod.block.JCMPIDSBlock;
+import com.lx862.jcm.mod.block.entity.PIDSBlockEntity;
+import com.lx862.jcm.mod.client.screen.PidsPresetCatalog;
+import com.lx862.jcm.mod.scripting.vehicle.PidsRuntimeTextResolver;
+import com.lx862.jcm.mod.scripting.vehicle.VehicleRuntimeBridge;
+import com.lx862.jcm.mod.util.PidsDynamicTextResolver;
+import com.lx862.jcm.mod.util.PidsPlatformResolver;
+import com.lx862.jcm.mod.util.PidsVehicleSelector;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
+import org.mtr.core.data.Platform;
+import org.mtr.core.data.Position;
+import org.mtr.core.data.Route;
+import org.mtr.core.operation.ArrivalResponse;
+import org.mtr.data.ArrivalsCacheClient;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.joml.Matrix4f;
+
+public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements BlockEntityRenderer<T> {
+    private static final DateTimeFormatter CLOCK_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final int SWITCH_LANG_DURATION = 60;
+    private static final float PIDS_1A_TOP_PADDING = 5.0F;
+    private static final float PIDS_1A_SIDE_PADDING = 3.0F;
+    private static final float PIDS_1A_ETA_WIDTH = 30.0F;
+    private static final ResourceLocation WEATHER_SUNNY_TEXTURE = ResourceLocation.parse("jsblock:textures/block/pids/weather_sunny.png");
+    private static final ResourceLocation WEATHER_RAINY_TEXTURE = ResourceLocation.parse("jsblock:textures/block/pids/weather_rainy.png");
+    private static final ResourceLocation WEATHER_THUNDER_TEXTURE = ResourceLocation.parse("jsblock:textures/block/pids/weather_thunder.png");
+    private static final ResourceLocation PLATFORM_CIRCLE_TEXTURE = ResourceLocation.parse("jsblock:textures/block/pids/plat_circle.png");
+    private static final ResourceLocation DEFAULT_FONT = ResourceLocation.parse("mtr:mtr");
+
+    private final Font font;
+    private final float displayWidth;
+    private final float displayHeight;
+    private final float scale;
+    private final float xOffset;
+    private final float yOffset;
+    private final float zOffset;
+    private final float xTiltDegrees;
+    private ResourceLocation activeFont = DEFAULT_FONT;
+
+    public PidsBlockEntityRenderer(
+            BlockEntityRendererProvider.Context context,
+            float displayWidth,
+            float displayHeight,
+            float scale,
+            float xOffset,
+            float yOffset,
+            float zOffset,
+            float xTiltDegrees) {
+        this.font = context.getFont();
+        this.displayWidth = displayWidth;
+        this.displayHeight = displayHeight;
+        this.scale = scale;
+        this.xOffset = xOffset;
+        this.yOffset = yOffset;
+        this.zOffset = zOffset;
+        this.xTiltDegrees = xTiltDegrees;
+    }
+
+    @Override
+    public void render(T blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        BlockState state = blockEntity.getBlockState();
+        if (!(state.getBlock() instanceof JCMPIDSBlock)) {
+            return;
+        }
+
+        Direction facing = state.getValue(JCMPIDSBlock.FACING).getOpposite();
+        LayoutProfile profile = LayoutProfile.of(blockEntity);
+        activeFont = profile.font();
+        String[] customMessages = blockEntity.getCustomMessages();
+        boolean[] rowHidden = blockEntity.getRowHidden();
+        LongArrayList targetPlatforms = PidsPlatformResolver.resolvePlatformIds(blockEntity.getBlockPos(), blockEntity.getPlatformIds());
+        ObjectArrayList<ArrivalResponse> arrivals = ArrivalsCacheClient.INSTANCE.requestArrivals(targetPlatforms);
+        boolean mixedCarLength = hasMixedCarLengths(arrivals);
+
+        poseStack.pushPose();
+        poseStack.translate(0.5D, 0.5D, 0.5D);
+        poseStack.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        poseStack.translate(xOffset, yOffset, zOffset);
+        if (xTiltDegrees != 0.0F) {
+            poseStack.mulPose(Axis.XP.rotationDegrees(xTiltDegrees));
+        }
+        poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
+        poseStack.scale(scale, scale, scale);
+        applyAdditionalTransforms(blockEntity, poseStack);
+
+        Matrix4f matrix = poseStack.last().pose();
+        drawPanel(bufferSource, matrix, profile);
+        drawBackgroundTexture(matrix, profile);
+
+        if (profile.showHeader) {
+            drawHeader(bufferSource, matrix, blockEntity, targetPlatforms, profile);
+        }
+
+        int visibleRowCount = isPids1a(profile) ? Math.min(Pids1aRuntimeLogic.MAX_ROWS, customMessages.length) : customMessages.length;
+        float rowsTop = profile.showHeader ? profile.headerHeight + profile.contentPaddingTop : profile.contentPaddingTop;
+        float contentBottom = isPids1a(profile) ? displayHeight : displayHeight - 4.0F;
+        float rowHeight = Math.max(12.0F, (contentBottom - rowsTop) / Math.max(1, visibleRowCount));
+
+        int arrivalIndex = 0;
+        for (int rowIndex = 0; rowIndex < visibleRowCount; rowIndex++) {
+            float rowY = rowsTop + rowIndex * rowHeight;
+            boolean hidden = profile.isPresetRowHidden(rowIndex) || (rowIndex < rowHidden.length && rowHidden[rowIndex]);
+            String customMessage = rowIndex < customMessages.length ? PidsCustomMessageSupport.normalize(customMessages[rowIndex]) : "";
+            ArrivalResponse arrival = hidden || arrivalIndex >= arrivals.size() ? null : arrivals.get(arrivalIndex);
+
+            renderRow(bufferSource, matrix, blockEntity, profile, targetPlatforms, rowY, rowHeight, rowIndex, customMessage, hidden, arrival, mixedCarLength);
+
+            if (consumesArrival(profile, hidden, customMessage, arrival)) {
+                arrivalIndex++;
+            }
+        }
+
+        poseStack.popPose();
+    }
+
+    protected void applyAdditionalTransforms(T blockEntity, PoseStack poseStack) {
+    }
+
+    private void drawHeader(MultiBufferSource bufferSource, Matrix4f matrix, T blockEntity, LongArrayList targetPlatforms, LayoutProfile profile) {
+        drawRect(bufferSource, matrix, 1.0F, 1.0F, displayWidth - 2.0F, profile.headerHeight, profile.headerBackgroundColor);
+
+        if (profile.showWeatherIcon && blockEntity.getLevel() != null) {
+            ResourceLocation weatherTexture = getWeatherTexture(blockEntity);
+            if (weatherTexture != null) {
+                drawTexturedQuad(matrix, weatherTexture, 3.0F, 3.0F, 8.0F, 8.0F, 1.0F, 1.0F, 1.0F, profile.headerIconAlpha, -0.012F);
+            }
+        }
+
+        String left = getHeaderLeft(blockEntity, targetPlatforms, profile);
+        float headerTextX = profile.showWeatherIcon ? 13.0F : 4.0F;
+        drawText(bufferSource, matrix, clampToWidth(left, (int) (displayWidth - 48)), headerTextX, 4.0F, profile.headerTextColor);
+
+        if (profile.showClock) {
+            String clock = LocalTime.now().format(CLOCK_FORMATTER);
+            drawRightAligned(bufferSource, matrix, clock, displayWidth - 4.0F, 4.0F, profile.headerTextColor);
+        }
+
+        if (profile.showPlatformSummary) {
+            drawText(bufferSource, matrix, clampToWidth(getPlatformSummary(blockEntity, targetPlatforms), (int) displayWidth - 8), 4.0F, profile.headerHeight - 7.0F, profile.subHeaderTextColor);
+        }
+    }
+
+    private void renderRow(
+            MultiBufferSource bufferSource,
+            Matrix4f matrix,
+            T blockEntity,
+            LayoutProfile profile,
+            LongArrayList targetPlatforms,
+            float rowY,
+            float rowHeight,
+            int rowIndex,
+            String customMessage,
+            boolean hidden,
+            ArrivalResponse arrival,
+            boolean mixedCarLength) {
+        boolean pids1a = isPids1a(profile);
+        float left = pids1a ? PIDS_1A_SIDE_PADDING : 4.0F;
+        float right = pids1a ? displayWidth - PIDS_1A_SIDE_PADDING : displayWidth - 4.0F;
+        float innerTop = pids1a ? rowY : rowY + 1.0F;
+        float innerHeight = rowHeight - 2.0F;
+
+        if (profile.stripedRows && rowIndex % 2 == 0) {
+            drawRect(bufferSource, matrix, 2.0F, rowY, displayWidth - 4.0F, rowHeight - 1.0F, profile.rowStripeColor);
+        }
+
+        if (hidden) {
+            if (!customMessage.isEmpty()) {
+                drawOverflowText(
+                        bufferSource,
+                        matrix,
+                        parseCustomMessageVariables(blockEntity, customMessage),
+                        left,
+                        innerTop + 1.0F,
+                        right - left,
+                        profile.textOverflowMode,
+                        profile.emphasisTextColor);
+            }
+            return;
+        }
+
+        if (arrival == null) {
+            if (!customMessage.isEmpty()) {
+                drawOverflowText(
+                        bufferSource,
+                        matrix,
+                        parseCustomMessageVariables(blockEntity, customMessage),
+                        left,
+                        innerTop + 1.0F,
+                        right - left,
+                        profile.textOverflowMode,
+                        profile.emphasisTextColor);
+            }
+            return;
+        }
+
+        RowDisplay rowDisplay = getRowDisplay(blockEntity, profile, arrival, customMessage);
+        float etaWidth = pids1a ? PIDS_1A_ETA_WIDTH : profile.etaWidth;
+        float platformWidth = profile.showPlatformColumn ? profile.platformWidth : 0.0F;
+        float routeWidth = profile.showRouteBadge ? profile.routeBadgeWidth : 0.0F;
+        float destinationLeft = left;
+
+        if (profile.showRouteBadge) {
+            int routeColor = normalizeColor(arrival.getRouteColor(), profile.routeBadgeFallbackColor);
+            drawRect(bufferSource, matrix, left, innerTop, routeWidth, innerHeight, routeColor);
+            drawCentered(
+                    bufferSource,
+                    matrix,
+                    PidsRouteBadgeFormatter.format(arrival.getRouteNumber()),
+                    left + routeWidth / 2.0F,
+                    innerTop + 1.0F,
+                    routeWidth - 4.0F,
+                    PidsPresetCatalog.TextOverflowMode.SCALE,
+                    contrastTextColor(routeColor));
+            destinationLeft += routeWidth + 3.0F;
+        }
+
+        boolean renderArrivalDetails = !rowDisplay.renderingCustomMessage();
+        float etaLeft = right - etaWidth;
+        float platformLeft = etaLeft - (profile.showPlatformColumn ? platformWidth + 3.0F : 0.0F);
+        float destinationWidth = (profile.showPlatformColumn ? platformLeft : etaLeft) - destinationLeft - (pids1a ? 0.0F : 2.0F);
+
+        if (profile.showPlatformColumn && renderArrivalDetails) {
+            int platformBadgeColor = normalizeColor(arrival.getRouteColor(), profile.platformBadgeColor);
+            if (profile.showPlatformCircle) {
+                drawTexturedQuad(matrix, PLATFORM_CIRCLE_TEXTURE, platformLeft, innerTop, platformWidth, innerHeight, colorRed(platformBadgeColor), colorGreen(platformBadgeColor), colorBlue(platformBadgeColor), 1.0F, -0.012F);
+            } else {
+                drawRect(bufferSource, matrix, platformLeft, innerTop, platformWidth, innerHeight, platformBadgeColor);
+            }
+            drawCentered(
+                    bufferSource,
+                    matrix,
+                    getPlatformShortLabel(blockEntity, targetPlatforms, arrival),
+                    platformLeft + platformWidth / 2.0F,
+                    innerTop + 1.0F,
+                    platformWidth - 4.0F,
+                    PidsPresetCatalog.TextOverflowMode.SCALE,
+                    profile.showPlatformCircle ? contrastTextColor(platformBadgeColor) : profile.platformBadgeTextColor);
+        }
+
+        String rowText = getRenderedRowText(blockEntity, rowDisplay.text(), rowDisplay.renderingCustomMessage(), arrival, pids1a);
+
+        drawOverflowText(
+                bufferSource,
+                matrix,
+                rowText,
+                destinationLeft,
+                innerTop + 1.0F,
+                destinationWidth,
+                profile.textOverflowMode,
+                rowDisplay.renderingCustomMessage() ? profile.emphasisTextColor : profile.textColor);
+
+        if (!renderArrivalDetails) {
+            return;
+        }
+
+        String etaLabel = getEtaDisplay(blockEntity, profile, arrival, rowDisplay.text(), mixedCarLength);
+        if (pids1a) {
+            drawRightAlignedOverflow(
+                    bufferSource,
+                    matrix,
+                    etaLabel,
+                    right,
+                    innerTop + 1.0F,
+                    etaWidth,
+                    PidsPresetCatalog.TextOverflowMode.STRETCH,
+                    profile.textColor);
+        } else {
+            drawRightAligned(bufferSource, matrix, clampToWidth(etaLabel, (int) etaWidth), right, innerTop + 1.0F, profile.textColor);
+        }
+    }
+
+    private String getHeaderLeft(T blockEntity, LongArrayList targetPlatforms, LayoutProfile profile) {
+        if (!targetPlatforms.isEmpty()) {
+            long platformId = targetPlatforms.getLong(0);
+            Platform platform = PidsPlatformResolver.resolvePlatform(platformId);
+            if (platform != null) {
+                String station = blankToNull(platform.getStationName());
+                String platformName = blankToNull(platform.getName());
+                if (station != null && platformName != null && profile.showStationAndPlatform) {
+                    return station + " - " + platformName;
+                }
+                String fallback = station != null ? station : platformName;
+                if (fallback != null) {
+                    return fallback;
+                }
+            }
+        }
+
+        return blockEntity.getPresetId().replace('_', ' ').toUpperCase(Locale.ROOT);
+    }
+
+    private String getPlatformSummary(T blockEntity, LongArrayList targetPlatforms) {
+        if (blockEntity.getPlatformIds().isEmpty()) {
+            return targetPlatforms.isEmpty() ? "AUTO: NONE" : "AUTO: " + summarizePlatformIds(targetPlatforms);
+        }
+        return "PLATFORMS: " + summarizePlatformIds(targetPlatforms);
+    }
+
+    private static boolean hasMixedCarLengths(ObjectArrayList<ArrivalResponse> arrivals) {
+        int expectedCars = -1;
+        for (ArrivalResponse arrival : arrivals) {
+            if (expectedCars < 0) {
+                expectedCars = arrival.getCarCount();
+            } else if (arrival.getCarCount() != expectedCars) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String getDestinationLabel(LayoutProfile profile, ArrivalResponse arrival) {
+        String destination = PidsRenderSupport.fallbackNullOnly(arrival.getDestination(), "?").trim();
+        return PidsDestinationFormatter.decorate(arrival.getCircularState(), arrival.getIsTerminating(), destination);
+    }
+
+    private static RowDisplay getRowDisplay(PIDSBlockEntity blockEntity, LayoutProfile profile, ArrivalResponse arrival, String customMessage) {
+        if (isPids1a(profile) && !customMessage.isEmpty()) {
+            return new RowDisplay(cycleDisplayValues(blockEntity, customMessage, getCycleDuration(profile)), true);
+        }
+
+        String[] destinationOptions = getDestinationOptions(profile, arrival);
+        String[] customMessageOptions = PidsCustomMessageSupport.splitForDisplay(customMessage);
+        int destinationCount = destinationOptions.length;
+        int messageCount = destinationCount + customMessageOptions.length;
+        if (messageCount <= 0) {
+            return new RowDisplay("?", false);
+        }
+
+        long gameTime = blockEntity.getLevel() == null ? 0L : blockEntity.getLevel().getGameTime();
+        int cycleIndex = (int) (gameTime / getCycleDuration(profile)) % messageCount;
+        boolean renderingCustomMessage = customMessageOptions.length > 0 && cycleIndex >= destinationCount;
+        if (renderingCustomMessage) {
+            return new RowDisplay(customMessageOptions[cycleIndex - destinationCount], true);
+        }
+
+        return new RowDisplay(decorateDestinationLabel(profile, arrival, destinationOptions[cycleIndex]), false);
+    }
+
+    private static String[] getDestinationOptions(LayoutProfile profile, ArrivalResponse arrival) {
+        if (isPids1a(profile)) {
+            return Pids1aRuntimeLogic.getDestinationOptions(
+                    arrival.getRouteNumber(),
+                    arrival.getRouteName(),
+                    arrival.getDestination(),
+                    arrival.getCircularState());
+        }
+
+        return PidsDestinationOptions.getStandardDestinationOptions(
+                arrival.getRouteNumber(),
+                arrival.getDestination(),
+                profile.embedRouteIntoDestination,
+                profile.showRouteBadge);
+    }
+
+    private static String decorateDestinationLabel(LayoutProfile profile, ArrivalResponse arrival, String destination) {
+        if (isPids1a(profile)) {
+            return destination;
+        }
+        return PidsDestinationFormatter.decorate(arrival.getCircularState(), arrival.getIsTerminating(), destination);
+    }
+
+    static String getRenderedRowText(PIDSBlockEntity blockEntity, String rowText, boolean renderingCustomMessage, ArrivalResponse arrival, boolean pids1a) {
+        if (!renderingCustomMessage) {
+            return rowText;
+        }
+        rowText = PidsCustomMessageFormatter.decorate(rowText, arrival, pids1a);
+        return parseCustomMessageVariables(blockEntity, rowText);
+    }
+
+    private static String[] splitDisplayValues(String value) {
+        return PidsRenderSupport.splitDisplayValuesPreserveEmpty(value);
+    }
+
+    private static String getPlatformShortLabel(PIDSBlockEntity blockEntity, LongArrayList targetPlatforms, ArrivalResponse arrival) {
+        if (blockEntity.platformNumberHidden()) {
+            return "--";
+        }
+
+        String name = arrival.getPlatformName();
+        if (name != null && name.isEmpty()) {
+            name = null;
+        }
+        if (name == null) {
+            name = getPlatformName(blockEntity, targetPlatforms, arrival.getPlatformId());
+        }
+        return PidsPlatformBadgeFormatter.format(name);
+    }
+
+    private static String getPlatformName(PIDSBlockEntity blockEntity, LongArrayList targetPlatforms, long platformId) {
+        Platform platform = PidsPlatformResolver.resolvePlatform(platformId);
+        if (platform != null) {
+            return fallback(PidsPlatformResolver.getPlatformDisplayName(platform), "?");
+        }
+
+        if (platformId == 0L && (blockEntity.getPlatformIds().isEmpty() || !targetPlatforms.isEmpty())) {
+            return "AUTO";
+        }
+        return "?";
+    }
+
+    private static String getEtaDisplay(PIDSBlockEntity blockEntity, LayoutProfile profile, ArrivalResponse arrival, String destinationDisplay, boolean mixedCarLength) {
+        if (!isPids1a(profile)) {
+            long etaMillis = ArrivalTimeSupport.remainingMillis(
+                    arrival.getArrival(),
+                    ArrivalsCacheClient.INSTANCE.getMillisOffset(),
+                    System.currentTimeMillis());
+            long gameTime = blockEntity.getLevel() == null ? 0L : blockEntity.getLevel().getGameTime();
+            return PidsEtaCycleFormatter.getEtaDisplay(destinationDisplay, etaMillis, arrival.getCarCount(), mixedCarLength, gameTime);
+        }
+
+        String etaCycle = Pids1aRuntimeLogic.getEtaCycle(
+                arrival.getArrival(),
+                ArrivalsCacheClient.INSTANCE.getMillisOffset(),
+                System.currentTimeMillis());
+        if (!mixedCarLength) {
+            return cycleDisplayValues(blockEntity, etaCycle, 60L);
+        }
+
+        String combinedCycle = etaCycle + "|" + Pids1aRuntimeLogic.getCarCycle(arrival.getCarCount());
+        return cycleDisplayValues(blockEntity, combinedCycle, 120L);
+    }
+
+    private static long getCycleDuration(LayoutProfile profile) {
+        return isPids1a(profile) ? 60L : SWITCH_LANG_DURATION;
+    }
+
+    private static boolean consumesArrival(LayoutProfile profile, boolean hidden, String customMessage, ArrivalResponse arrival) {
+        if (hidden || arrival == null) {
+            return false;
+        }
+        return !isPids1a(profile) || customMessage.isEmpty();
+    }
+
+    private static boolean isPids1a(LayoutProfile profile) {
+        return profile.nativeMvpScriptRenderer();
+    }
+
+    private static String cycleDisplayValues(PIDSBlockEntity blockEntity, String value, long cycleDuration) {
+        String[] options = PidsRenderSupport.splitCycleValues(value);
+        if (options.length == 0) {
+            return "";
+        }
+        long gameTime = blockEntity.getLevel() == null ? 0L : blockEntity.getLevel().getGameTime();
+        int cycleIndex = (int) ((gameTime / Math.max(1L, cycleDuration)) % options.length);
+        return options[cycleIndex];
+    }
+
+    private void drawPanel(MultiBufferSource bufferSource, Matrix4f matrix, LayoutProfile profile) {
+        drawRect(bufferSource, matrix, 0.0F, 0.0F, displayWidth, displayHeight, profile.backgroundColor);
+        drawRect(bufferSource, matrix, 0.0F, 0.0F, displayWidth, 1.0F, profile.borderColor);
+        drawRect(bufferSource, matrix, 0.0F, displayHeight - 1.0F, displayWidth, 1.0F, profile.borderColor);
+        drawRect(bufferSource, matrix, 0.0F, 0.0F, 1.0F, displayHeight, profile.borderColor);
+        drawRect(bufferSource, matrix, displayWidth - 1.0F, 0.0F, 1.0F, displayHeight, profile.borderColor);
+    }
+
+    private void drawBackgroundTexture(Matrix4f matrix, LayoutProfile profile) {
+        if (profile.backgroundTexture == null) {
+            return;
+        }
+
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.setShaderTexture(0, profile.backgroundTexture);
+        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bufferBuilder.addVertex(matrix, 0.0F, displayHeight, -0.01F).setUv(0.0F, 1.0F).setColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
+        bufferBuilder.addVertex(matrix, displayWidth, displayHeight, -0.01F).setUv(1.0F, 1.0F).setColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
+        bufferBuilder.addVertex(matrix, displayWidth, 0.0F, -0.01F).setUv(1.0F, 0.0F).setColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
+        bufferBuilder.addVertex(matrix, 0.0F, 0.0F, -0.01F).setUv(0.0F, 0.0F).setColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
+        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
+        RenderSystem.disableBlend();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private void drawTexturedQuad(Matrix4f matrix, ResourceLocation texture, float x, float y, float width, float height, float red, float green, float blue, float alpha, float z) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.setShaderTexture(0, texture);
+        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bufferBuilder.addVertex(matrix, x, y + height, z).setUv(0.0F, 1.0F).setColor(red, green, blue, alpha);
+        bufferBuilder.addVertex(matrix, x + width, y + height, z).setUv(1.0F, 1.0F).setColor(red, green, blue, alpha);
+        bufferBuilder.addVertex(matrix, x + width, y, z).setUv(1.0F, 0.0F).setColor(red, green, blue, alpha);
+        bufferBuilder.addVertex(matrix, x, y, z).setUv(0.0F, 0.0F).setColor(red, green, blue, alpha);
+        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
+        RenderSystem.disableBlend();
+    }
+
+    private static ResourceLocation getWeatherTexture(PIDSBlockEntity blockEntity) {
+        if (blockEntity.getLevel() == null) {
+            return null;
+        }
+        if (blockEntity.getLevel().isThundering()) {
+            return WEATHER_THUNDER_TEXTURE;
+        }
+        if (blockEntity.getLevel().isRaining()) {
+            return WEATHER_RAINY_TEXTURE;
+        }
+        return WEATHER_SUNNY_TEXTURE;
+    }
+
+    private static float colorRed(int color) {
+        return ((color >> 16) & 0xFF) / 255.0F;
+    }
+
+    private static float colorGreen(int color) {
+        return ((color >> 8) & 0xFF) / 255.0F;
+    }
+
+    private static float colorBlue(int color) {
+        return (color & 0xFF) / 255.0F;
+    }
+
+    private void drawCentered(
+            MultiBufferSource bufferSource,
+            Matrix4f matrix,
+            String text,
+            float centerX,
+            float y,
+            float maxWidth,
+            PidsPresetCatalog.TextOverflowMode overflowMode,
+            int color) {
+        float renderedWidth = getRenderedTextWidth(text, maxWidth, overflowMode);
+        float x = centerX - renderedWidth / 2.0F;
+        drawOverflowText(bufferSource, matrix, text, x, y, maxWidth, overflowMode, color);
+    }
+
+    private void drawRightAligned(MultiBufferSource bufferSource, Matrix4f matrix, String text, float rightX, float y, int color) {
+        float x = rightX - getTextWidth(text);
+        drawText(bufferSource, matrix, text, x, y, color);
+    }
+
+    private void drawRightAlignedOverflow(
+            MultiBufferSource bufferSource,
+            Matrix4f matrix,
+            String text,
+            float rightX,
+            float y,
+            float maxWidth,
+            PidsPresetCatalog.TextOverflowMode overflowMode,
+            int color) {
+        float renderedWidth = getRenderedTextWidth(text, maxWidth, overflowMode);
+        float x = rightX - renderedWidth;
+        drawOverflowText(bufferSource, matrix, text, x, y, maxWidth, overflowMode, color);
+    }
+
+    private void drawText(MultiBufferSource bufferSource, Matrix4f matrix, String text, float x, float y, int color) {
+        Component component = getFontStyledComponent(text);
+        font.drawInBatch(component.getVisualOrderText(), x, y, color, false, matrix, bufferSource, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
+    }
+
+    private void drawOverflowText(
+            MultiBufferSource bufferSource,
+            Matrix4f matrix,
+            String text,
+            float x,
+            float y,
+            float maxWidth,
+            PidsPresetCatalog.TextOverflowMode overflowMode,
+            int color) {
+        int rawWidth = Math.max(1, getTextWidth(text));
+        if (rawWidth <= maxWidth) {
+            drawText(bufferSource, matrix, text, x, y, color);
+            return;
+        }
+
+        if (overflowMode == PidsPresetCatalog.TextOverflowMode.MARQUEE) {
+            drawText(bufferSource, matrix, buildMarqueeText(text, maxWidth), x, y, color);
+            return;
+        }
+
+        if (overflowMode == PidsPresetCatalog.TextOverflowMode.SCALE || overflowMode == PidsPresetCatalog.TextOverflowMode.STRETCH) {
+            float scaleFactor = maxWidth / rawWidth;
+            Matrix4f transformed = new Matrix4f(matrix).translate(x, y, 0.0F).scale(scaleFactor, overflowMode == PidsPresetCatalog.TextOverflowMode.STRETCH ? 1.0F : scaleFactor, 1.0F);
+            drawText(bufferSource, transformed, text, 0.0F, 0.0F, color);
+            return;
+        }
+
+        drawText(bufferSource, matrix, clampToWidth(text, (int) maxWidth), x, y, color);
+    }
+
+    private void drawRect(MultiBufferSource bufferSource, Matrix4f matrix, float x, float y, float width, float height, int color) {
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.guiOverlay());
+        consumer.addVertex(matrix, x, y, 0.0F).setColor((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, (color >> 24) & 0xFF);
+        consumer.addVertex(matrix, x, y + height, 0.0F).setColor((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, (color >> 24) & 0xFF);
+        consumer.addVertex(matrix, x + width, y + height, 0.0F).setColor((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, (color >> 24) & 0xFF);
+        consumer.addVertex(matrix, x + width, y, 0.0F).setColor((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, (color >> 24) & 0xFF);
+    }
+
+    private String clampToWidth(String text, int maxWidth) {
+        if (getTextWidth(text) <= maxWidth) {
+            return text;
+        }
+
+        String displayText = text;
+        while (getTextWidth(displayText + "...") > maxWidth && displayText.length() > 1) {
+            displayText = displayText.substring(0, displayText.length() - 1);
+        }
+        return displayText + "...";
+    }
+
+    private int getTextWidth(String text) {
+        return font.width(getFontStyledComponent(text));
+    }
+
+    private float getRenderedTextWidth(String text, float maxWidth, PidsPresetCatalog.TextOverflowMode overflowMode) {
+        int rawWidth = getTextWidth(text);
+        if (rawWidth <= maxWidth) {
+            return rawWidth;
+        }
+        return overflowMode == PidsPresetCatalog.TextOverflowMode.MARQUEE
+                ? Math.min(getTextWidth(buildMarqueeText(text, maxWidth)), maxWidth)
+                : maxWidth;
+    }
+
+    private String buildMarqueeText(String text, float maxWidth) {
+        if (getTextWidth(text) <= maxWidth) {
+            return text;
+        }
+
+        String loop = text + "   ";
+        String doubled = loop + loop;
+        long gameTime = net.minecraft.client.Minecraft.getInstance().level == null ? 0L : net.minecraft.client.Minecraft.getInstance().level.getGameTime();
+        int start = (int) ((gameTime / 8L) % loop.length());
+        String candidate = doubled.substring(start, Math.min(doubled.length(), start + loop.length()));
+        while (getTextWidth(candidate) > maxWidth && candidate.length() > 1) {
+            candidate = candidate.substring(0, candidate.length() - 1);
+        }
+        return candidate;
+    }
+
+    private Component getFontStyledComponent(String text) {
+        if (activeFont == null) {
+            return Component.literal(text);
+        }
+        return Component.literal(text).setStyle(Style.EMPTY.withFont(activeFont));
+    }
+
+    private static String summarizePlatformIds(LongArrayList platformIds) {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < platformIds.size(); i++) {
+            if (i > 0) {
+                builder.append(',');
+            }
+            builder.append(platformIds.getLong(i));
+            if (i >= 3 && platformIds.size() > i + 1) {
+                builder.append("...");
+                break;
+            }
+        }
+        return builder.toString();
+    }
+
+    private static int normalizeColor(int routeColor, int fallbackColor) {
+        if ((routeColor & 0xFFFFFF) == 0) {
+            return fallbackColor;
+        }
+        return 0xFF000000 | routeColor;
+    }
+
+    private static int contrastTextColor(int backgroundColor) {
+        int red = (backgroundColor >> 16) & 0xFF;
+        int green = (backgroundColor >> 8) & 0xFF;
+        int blue = backgroundColor & 0xFF;
+        int luminance = (red * 299 + green * 587 + blue * 114) / 1000;
+        return luminance >= 140 ? 0xFF101010 : 0xFFF7F7F7;
+    }
+
+    private static String fallback(String value, String fallback) {
+        return PidsRenderSupport.fallback(value, fallback);
+    }
+
+    private static String joinNonBlank(String first, String second) {
+        return PidsRenderSupport.joinNonBlank(first, second);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isEmpty() ? null : value;
+    }
+
+    private static String parseCustomMessageVariables(PIDSBlockEntity blockEntity, String text) {
+        if (blockEntity.getLevel() == null || text.isEmpty()) {
+            return text;
+        }
+
+        return PidsRuntimeTextResolver.resolve(
+                text,
+                new Position(
+                        blockEntity.getBlockPos().getX(),
+                        blockEntity.getBlockPos().getY(),
+                        blockEntity.getBlockPos().getZ()),
+                blockEntity.getPlatformIds(),
+                blockEntity.getLevel().getDayTime(),
+                blockEntity.getLevel().isRaining(),
+                blockEntity.getLevel().isThundering(),
+                blockEntity.getLevel().players().size(),
+                VehicleRuntimeBridge.getStates());
+    }
+
+    private static VehicleRuntimeBridge.VehicleRuntimeState findNearestVehicleState(PIDSBlockEntity blockEntity) {
+        LongArrayList targetPlatforms = PidsPlatformResolver.resolvePlatformIds(blockEntity.getBlockPos(), blockEntity.getPlatformIds());
+        return PidsVehicleSelector.selectNearestVehicle(targetPlatforms, VehicleRuntimeBridge.getStates());
+    }
+
+    private record LayoutProfile(
+            int backgroundColor,
+            int borderColor,
+            int headerBackgroundColor,
+            int headerTextColor,
+            int subHeaderTextColor,
+            int textColor,
+            int emphasisTextColor,
+            int mutedTextColor,
+            int routeBadgeFallbackColor,
+            int platformBadgeColor,
+            int platformBadgeTextColor,
+            int rowStripeColor,
+            boolean showHeader,
+            boolean showClock,
+            boolean showPlatformSummary,
+            boolean showStationAndPlatform,
+            boolean showRouteBadge,
+            boolean showPlatformColumn,
+            boolean embedRouteIntoDestination,
+            boolean stripedRows,
+            float headerHeight,
+            float contentPaddingTop,
+            float etaWidth,
+            float routeBadgeWidth,
+            float platformWidth,
+            ResourceLocation backgroundTexture,
+            float backgroundTextureAlpha,
+            boolean showWeatherIcon,
+            boolean showPlatformCircle,
+            float headerIconAlpha,
+            boolean nativeMvpScriptRenderer,
+            PidsPresetCatalog.TextOverflowMode textOverflowMode,
+            ResourceLocation font,
+            String presetId) {
+        private static LayoutProfile of(PIDSBlockEntity blockEntity) {
+            String presetId = blockEntity.getPresetId();
+            PidsPresetCatalog.PresetDefinition preset = PidsPresetCatalog.getPreset(presetId);
+            boolean nativeMvpScriptRenderer = isNativeMvpScriptRenderer(presetId, preset);
+            if (nativeMvpScriptRenderer) {
+                return new LayoutProfile(
+                        0xEE151515,
+                        0xFF2A2A2A,
+                        0x00000000,
+                        0xFFFC9700,
+                        0xFFB36A00,
+                        0xFFFC9700,
+                        0xFFFC9700,
+                        0x88606060,
+                        0xFFFC9700,
+                        0x00000000,
+                        0xFFFC9700,
+                        0x18181818,
+                        false,
+                        preset != null && preset.showClock(),
+                        false,
+                        false,
+                        false,
+                        false,
+                        true,
+                        false,
+                        0.0F,
+                        5.0F,
+                        30.0F,
+                        0.0F,
+                        0.0F,
+                        preset == null ? null : preset.thumbnail(),
+                        0.92F,
+                        preset != null && preset.showWeather(),
+                        false,
+                        1.0F,
+                        true,
+                        preset == null ? PidsPresetCatalog.TextOverflowMode.STRETCH : preset.textOverflowMode(),
+                        null,
+                        presetId);
+            }
+
+            if ("lcd_pids".equals(presetId)) {
+                return new LayoutProfile(
+                        0xFF040404,
+                        0xFF1F1B0D,
+                        0x00000000,
+                        withAlpha(preset != null ? preset.textColor() : 0xEADD9A),
+                        0xFFB29E56,
+                        withAlpha(preset != null ? preset.textColor() : 0xEADD9A),
+                        withAlpha(preset != null ? preset.textColor() : 0xEADD9A),
+                        0x88786D44,
+                        0xFF7B6A2C,
+                        0x00000000,
+                        withAlpha(preset != null ? preset.textColor() : 0xEADD9A),
+                        0x08101010,
+                        false,
+                        preset != null && preset.showClock(),
+                        false,
+                        false,
+                        false,
+                        !(preset != null && preset.hidePlatform()),
+                        true,
+                        true,
+                        0.0F,
+                        4.0F,
+                        28.0F,
+                        0.0F,
+                        0.0F,
+                        preset == null ? null : preset.background(),
+                        0.30F,
+                        preset != null && preset.showWeather(),
+                        false,
+                        1.0F,
+                        false,
+                        preset == null ? PidsPresetCatalog.TextOverflowMode.STRETCH : preset.textOverflowMode(),
+                        preset == null ? DEFAULT_FONT : preset.font(),
+                        presetId);
+            }
+
+            if (presetId.startsWith("door_cls_")) {
+                return new LayoutProfile(
+                        0xEAE7E7E7,
+                        0xFFAAAAAA,
+                        0xF6FFFFFF,
+                        0xFF222222,
+                        0xFF666666,
+                        0xFF111111,
+                        0xFF111111,
+                        0x88666666,
+                        0xFF2C6FBB,
+                        0xFFD6D6D6,
+                        0xFF111111,
+                        0x22FFFFFF,
+                        true,
+                        preset == null || preset.showClock(),
+                        true,
+                        true,
+                        true,
+                        true,
+                        false,
+                        true,
+                        14.0F,
+                        6.0F,
+                        28.0F,
+                        24.0F,
+                        16.0F,
+                        preset == null ? null : preset.background(),
+                        0.72F,
+                        preset == null || preset.showWeather(),
+                        true,
+                        0.95F,
+                        false,
+                        preset == null ? PidsPresetCatalog.TextOverflowMode.STRETCH : preset.textOverflowMode(),
+                        preset == null ? DEFAULT_FONT : preset.font(),
+                        presetId);
+            }
+
+            return new LayoutProfile(
+                    0xEAE7E7E7,
+                    0xFFAAAAAA,
+                    0xF6FFFFFF,
+                    withAlpha(preset != null ? preset.textColor() : 0x000000),
+                    0xFF666666,
+                    withAlpha(preset != null ? preset.textColor() : 0x000000),
+                    withAlpha(preset != null ? preset.textColor() : 0x000000),
+                    0x88666666,
+                    0xFF2C6FBB,
+                    0xFFD6D6D6,
+                    withAlpha(preset != null ? preset.textColor() : 0x000000),
+                    0x22FFFFFF,
+                    true,
+                    preset == null || preset.showClock(),
+                    true,
+                    preset == null || preset.topPadding(),
+                    true,
+                    preset == null || !preset.hidePlatform(),
+                    false,
+                    true,
+                    preset != null && !preset.topPadding() ? 10.0F : 14.0F,
+                    preset != null && !preset.topPadding() ? 4.0F : 6.0F,
+                    28.0F,
+                    24.0F,
+                    16.0F,
+                    preset == null ? null : preset.background(),
+                    0.72F,
+                    preset == null || preset.showWeather(),
+                    true,
+                    0.95F,
+                    false,
+                    preset == null ? PidsPresetCatalog.TextOverflowMode.STRETCH : preset.textOverflowMode(),
+                    preset == null ? DEFAULT_FONT : preset.font(),
+                    presetId);
+        }
+
+        private boolean isPresetRowHidden(int rowIndex) {
+            PidsPresetCatalog.PresetDefinition preset = PidsPresetCatalog.getPreset(presetId);
+            if (preset != null && preset.isRowHidden(rowIndex)) {
+                return true;
+            }
+            return presetId.startsWith("door_cls_") && rowIndex < 3;
+        }
+    }
+
+    private static boolean isNativeMvpScriptRenderer(String presetId, PidsPresetCatalog.PresetDefinition preset) {
+        return "pids_1a".equals(presetId) || preset != null && preset.usesNativeMvpRenderer();
+    }
+
+    private static int withAlpha(int rgb) {
+        return 0xFF000000 | rgb;
+    }
+
+    private record RowDisplay(String text, boolean renderingCustomMessage) {
+    }
+}

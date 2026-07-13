@@ -48,3 +48,8 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# compat files
+/scripts/
+/scripts/*.jar
+/neoforge/run/

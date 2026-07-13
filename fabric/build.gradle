@@ -2,6 +2,13 @@ plugins {
     id 'fabric-loom' version "${loom_version}"
 }
 
+def yarnVersionProperty = "yarn_mappings_${rootProject.minecraft_version}"
+def fabricApiVersionProperty = "fabric_api_version_${rootProject.minecraft_version}"
+def modMenuVersionProperty = "mod_menu_version_${rootProject.minecraft_version}"
+def isSupportedMinecraftVersion = project.hasProperty(yarnVersionProperty) &&
+    project.hasProperty(fabricApiVersionProperty) &&
+    project.hasProperty(modMenuVersionProperty)
+
 loom {
     runConfigs.configureEach { ideConfigGenerated = true }
 }
@@ -13,20 +20,22 @@ repositories {
     }
 }
 
-def yarn_version = project.properties["yarn_mappings_${rootProject.minecraft_version}"]
-def fabric_api_version = project.properties["fabric_api_version_${rootProject.minecraft_version}"]
-def mod_menu_version = project.properties["mod_menu_version_${rootProject.minecraft_version}"]
+def yarn_version = isSupportedMinecraftVersion ? project.properties[yarnVersionProperty] : null
+def fabric_api_version = isSupportedMinecraftVersion ? project.properties[fabricApiVersionProperty] : null
+def mod_menu_version = isSupportedMinecraftVersion ? project.properties[modMenuVersionProperty] : null
 
 dependencies {
-    // To change the versions see the gradle.properties file
-    minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
-    mappings "net.fabricmc:yarn:${yarn_version}:v2"
-    modImplementation "maven.modrinth:minecraft-transit-railway:FABRIC-${rootProject.mtr_version}+${rootProject.minecraft_version}"
-    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
-    modApi "com.terraformersmc:modmenu:${mod_menu_version}"
-    annotationProcessor "systems.manifold:manifold-preprocessor:${manifold_preprocessor}"
-    include "folk.sisby:kaleido-config:${rootProject.properties.kaleido_version}"
+    if (isSupportedMinecraftVersion) {
+        // To change the versions see the gradle.properties file
+        minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+        mappings "net.fabricmc:yarn:${yarn_version}:v2"
+        modImplementation "maven.modrinth:minecraft-transit-railway:FABRIC-${rootProject.mtr_version}+${rootProject.minecraft_version}"
+        modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+        modApi "com.terraformersmc:modmenu:${mod_menu_version}"
+        annotationProcessor "systems.manifold:manifold-preprocessor:${manifold_preprocessor}"
+        include "folk.sisby:kaleido-config:${rootProject.properties.kaleido_version}"
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -80,6 +89,30 @@ afterEvaluate {
     for (def task in it.tasks) {
         if (task == tasks.build) {
             task.finalizedBy tasks.moveBuild
+        }
+    }
+}
+
+if (!isSupportedMinecraftVersion) {
+    [
+        "compileJava",
+        "processResources",
+        "classes",
+        "remapJar",
+        "jar",
+        "shadowJar",
+        "sourcesJar",
+        "javadoc",
+        "assemble",
+        "build",
+        "check",
+        "test",
+        "runClient",
+        "runServer",
+        "moveBuild"
+    ].each { taskName ->
+        tasks.matching { it.name == taskName }.configureEach {
+            enabled = false
         }
     }
 }

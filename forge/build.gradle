@@ -3,15 +3,20 @@ plugins {
     id "org.spongepowered.mixin" version "+"
 }
 
-minecraft {
-    mappings channel: "official", version: rootProject.minecraft_version
-    runs {
-        configureEach {
-            property "forge.logging.markers", "REGISTRIES"
-            property "forge.logging.console.level", "debug"
+def forgeVersionProperty = "forge_version_${rootProject.minecraft_version}"
+def isSupportedMinecraftVersion = project.hasProperty(forgeVersionProperty)
+
+if (isSupportedMinecraftVersion) {
+    minecraft {
+        mappings channel: "official", version: rootProject.minecraft_version
+        runs {
+            configureEach {
+                property "forge.logging.markers", "REGISTRIES"
+                property "forge.logging.console.level", "debug"
+            }
+            client {}
+            server { args "--nogui" }
         }
-        client {}
-        server { args "--nogui" }
     }
 }
 
@@ -24,8 +29,10 @@ jarJar.enable()
 sourceSets.main.resources { srcDir "src/generated/resources" }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${rootProject.minecraft_version}-${project.properties["forge_version_$rootProject.minecraft_version"]}"
-    implementation fg.deobf("maven.modrinth:minecraft-transit-railway:FORGE-${rootProject.mtr_version}+${rootProject.minecraft_version}")
+    if (isSupportedMinecraftVersion) {
+        minecraft "net.minecraftforge:forge:${rootProject.minecraft_version}-${project.properties[forgeVersionProperty]}"
+        implementation fg.deobf("maven.modrinth:minecraft-transit-railway:FORGE-${rootProject.mtr_version}+${rootProject.minecraft_version}")
+    }
     annotationProcessor "org.spongepowered:mixin:+:processor"
     annotationProcessor 'systems.manifold:manifold-preprocessor:+'
 
@@ -87,6 +94,32 @@ afterEvaluate {
     for (def task in it.tasks) {
         if (task == tasks.build) {
             task.finalizedBy tasks.moveBuild
+        }
+    }
+}
+
+if (!isSupportedMinecraftVersion) {
+    [
+        "compileJava",
+        "processResources",
+        "classes",
+        "reobfJar",
+        "reobfShadowJar",
+        "jarJar",
+        "jar",
+        "shadowJar",
+        "sourcesJar",
+        "javadoc",
+        "assemble",
+        "build",
+        "check",
+        "test",
+        "runClient",
+        "runServer",
+        "moveBuild"
+    ].each { taskName ->
+        tasks.matching { it.name == taskName }.configureEach {
+            enabled = false
         }
     }
 }

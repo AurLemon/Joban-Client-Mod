@@ -1,0 +1,26 @@
+{
+  "vehicles": [
+    {
+      "id": "sp1900_cab_1",
+      "scriptId": "jcm_runtime_smoke_vehicle_script"
+    },
+    {
+      "id": "sp1900_cab_2",
+      "scriptId": "jcm_runtime_smoke_vehicle_script"
+    },
+    {
+      "id": "sp1900_trailer",
+      "scriptId": "jcm_runtime_smoke_vehicle_script"
+    }
+  ],
+  "vehicleScripts": [
+    {
+      "id": "jcm_runtime_smoke_vehicle_script",
+      "forceLoad": true,
+      "skipDataPrefetching": true,
+      "prependExpressions": [
+        "function create(ctx, state, vehicle) {} function render(ctx, state, vehicle) {} function dispose(ctx, state, vehicle) {}"
+      ]
+    }
+  ]
+}

@@ -50,7 +50,7 @@ public class StaticCustomMessageComponent extends TextComponent {
         }
 
         int playerInWorld;
-        #if LOADER == "forge"
+        #if LOADER == "forge" || LOADER == "neoforge"
             playerInWorld = context.world.data.players().size();
         #else
             playerInWorld = context.world.data.getPlayers().size();

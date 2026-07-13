@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "jsblock:station_ceiling_wrl_station_color"
+  },
+  "result": {
+    "id": "jsblock:station_ceiling_wrl_single_station_color",
+    "count": 2
+  }
+}

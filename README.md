@@ -8,6 +8,8 @@
 
 <p align="center">Bring your transit world to life with various decoration blocks!</p>
 
+<p align="center">NeoForge 1.21.1 builds are available for MTR 4.1.0-beta.2.</p>
+
 <p align="center">
   <a href="https://modrinth.com/mod/jcm">
     <img alt="Available on Modrinth" height="50" src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/available/modrinth_vector.svg">

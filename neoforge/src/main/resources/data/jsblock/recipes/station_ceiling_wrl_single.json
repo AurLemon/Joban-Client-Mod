@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "jsblock:station_ceiling_wrl"
+  },
+  "result": {
+    "id": "jsblock:station_ceiling_wrl_single",
+    "count": 2
+  }
+}

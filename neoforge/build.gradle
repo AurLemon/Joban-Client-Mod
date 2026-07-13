@@ -1,0 +1,182 @@
+plugins {
+    id "net.neoforged.moddev" version "2.0.141"
+}
+
+def supportedMinecraftVersion = "1.21.1"
+def isSupportedMinecraftVersion = rootProject.minecraft_version == supportedMinecraftVersion
+def neoforgeVersion = rootProject.properties["neoforge_version_${supportedMinecraftVersion}"]
+def mtrVersion = rootProject.properties["mtr_version_${supportedMinecraftVersion}_neoforge"]
+
+def neoForgeSourceSet = (rootProject.findProperty("neoforge_source_set") ?: "mod").toString()
+def compatibilityOnlySourceSet = neoForgeSourceSet == "compat"
+def jsblockCommonMixins = compatibilityOnlySourceSet ? "" : '"compat.BlockStateParserMixin", "compat.MappedRegistryMixin", "modded.mtr.BlockEyecandyMixin", "modded.mtr.BlockPIDSPoleMixin", "modded.mtr.LegacyVehicleResourceSchemaMixin", "modded.mtr.MTRMainAccessor", "modded.mtr.TicketSystemMixin", "modded.tsc.MainAccessorMixin"'
+def jsblockClientMixins = compatibilityOnlySourceSet
+        ? ""
+        : '"modded.mtr.BuiltVehicleModelHolderMixin", "modded.mtr.MainRendererMixin", "modded.mtr.ModelPropertiesPartMixin", "modded.mtr.RenderEyeCandyMixin", "modded.mtr.RenderVehiclesMixin", "modded.mtrpatch.CustomResourceToolsMixin", "modded.mtrpatch.VehicleModelMixin", "modded.mtrpatch.VehicleSelectorScreenMixin"'
+if (!compatibilityOnlySourceSet) {
+    jsblockCommonMixins += ', "modded.mtr.VehicleExtensionMixin"'
+}
+def rhinoSourceDir = rootProject.project(":rhino").file("src/main/java").path
+def rhinoResourcesDir = rootProject.project(":rhino").file("src/main/resources").path
+
+sourceSets.main.resources.setSrcDirs(
+        compatibilityOnlySourceSet
+                ? ["src/main/resources", "src/generated/resources", rhinoResourcesDir]
+                : ["src/main/resources", "src/generated/resources", "src/${neoForgeSourceSet}/resources", rhinoResourcesDir])
+sourceSets.main.java.setSrcDirs(
+        compatibilityOnlySourceSet
+                ? ["src/shared/java", rhinoSourceDir]
+                : ["src/${neoForgeSourceSet}/java", "src/runtime/java", "src/shared/java", rhinoSourceDir])
+
+if (compatibilityOnlySourceSet) {
+    // The focused compatibility checks only validate the shared helper surface.
+    // Do not drag the full NeoForge implementation into this narrow 1.21.1 test pass.
+
+    // Keep implementation-heavy tests out of the compatibility-only pass.
+    sourceSets.test.java.exclude("com/lx862/jcm/mod/client/screen/**")
+    sourceSets.test.java.exclude("com/lx862/jcm/mod/client/render/**")
+    sourceSets.test.java.exclude("com/lx862/jcm/mod/networking/NeoForgeNetworkingTestAccess.java")
+    sourceSets.test.java.exclude("com/lx862/jcm/mod/networking/ScriptingStopsBuilderSupportTest.java")
+    sourceSets.test.java.exclude("com/lx862/jcm/mod/networking/payload/**")
+    sourceSets.test.java.exclude("com/lx862/jcm/mod/scripting/**")
+    sourceSets.test.java.exclude("com/lx862/jcm/mod/util/PidsDynamicTextResolverTest.java")
+    sourceSets.test.java.exclude("com/lx862/jcm/mod/util/PidsVehicleSelectorTest.java")
+}
+
+neoForge {
+    version = neoforgeVersion
+
+    runs {
+        client {
+            client()
+        }
+
+        server {
+            server()
+            programArgument "--nogui"
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty "neoforge.enabledGameTestNamespaces", "jsblock"
+        }
+
+        configureEach {
+            systemProperty "forge.logging.markers", "REGISTRIES"
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        jsblock {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    annotationProcessor "org.spongepowered:mixin:+:processor"
+    annotationProcessor 'systems.manifold:manifold-preprocessor:+'
+    testAnnotationProcessor 'systems.manifold:manifold-preprocessor:+'
+    testImplementation platform("org.junit:junit-bom:5.10.3")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testImplementation "com.google.code.gson:gson:2.10.1"
+
+    if (isSupportedMinecraftVersion) {
+        implementation "maven.modrinth:minecraft-transit-railway:NEOFORGE-${mtrVersion}+${supportedMinecraftVersion}"
+        additionalRuntimeClasspath "folk.sisby:kaleido-config:${rootProject.properties.kaleido_version}"
+    }
+}
+
+tasks.named("test").configure {
+    useJUnitPlatform()
+}
+
+tasks.register("generateMinimalMtrWorld", JavaExec) {
+    onlyIf { isSupportedMinecraftVersion }
+    dependsOn tasks.named("testClasses")
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "com.lx862.jcm.mod.tools.MinimalMtrWorldBootstrap"
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+
+    def worldRoot = providers.gradleProperty("jcm_world_root")
+    def worldDimension = providers.gradleProperty("jcm_world_dimension").orElse("minecraft/overworld")
+
+    doFirst {
+        if (!worldRoot.isPresent()) {
+            throw new GradleException("Missing required -Pjcm_world_root for generateMinimalMtrWorld")
+        }
+
+        args worldRoot.get(), worldDimension.get()
+    }
+}
+
+tasks.register("moveBuild") {
+    onlyIf { isSupportedMinecraftVersion }
+    doLast {
+        delete fileTree("../build").matching {
+            include "**/*neoforge*"
+        }
+        copy {
+            from "build/libs/JCM-neoforge-${version}.jar"
+            into "../build"
+        }
+    }
+}
+
+tasks.named("build").configure {
+    if (isSupportedMinecraftVersion) {
+        finalizedBy tasks.moveBuild
+    }
+}
+
+if (!isSupportedMinecraftVersion) {
+    [
+        "compileJava",
+        "processResources",
+        "classes",
+        "jar",
+        "sourcesJar",
+        "javadoc",
+        "assemble",
+        "build",
+        "check",
+        "test",
+        "moveBuild",
+        "runClient",
+        "runServer"
+    ].each { taskName ->
+        tasks.matching { it.name == taskName }.configureEach {
+            enabled = false
+        }
+    }
+}
+
+repositories {
+    maven { url "https://maven.neoforged.net/releases/" }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        filter {
+            includeGroup "maven.modrinth"
+        }
+    }
+}
+
+tasks.named("processResources").configure {
+    inputs.property "jsblock_common_mixins", jsblockCommonMixins
+    inputs.property "jsblock_client_mixins", jsblockClientMixins
+
+    filesMatching("jsblock.mixins.json") {
+        expand(
+                "jsblock_common_mixins": jsblockCommonMixins,
+                "jsblock_client_mixins": jsblockClientMixins,
+        )
+    }
+}

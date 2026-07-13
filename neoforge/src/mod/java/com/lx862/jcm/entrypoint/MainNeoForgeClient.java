@@ -1,0 +1,31 @@
+package com.lx862.jcm.entrypoint;
+
+import com.lx862.mtrscripting.mod.MTRScriptingMod;
+import com.lx862.jcm.mod.client.JCMClientLifecycle;
+import com.lx862.jcm.mod.client.JCMClientScreens;
+import com.lx862.jcm.mod.client.JCMClientReloadHooks;
+import com.lx862.jcm.mod.config.JCMClientConfig;
+import com.lx862.jcm.mod.networking.NeoForgeNetworking;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import org.mtr.neoforge.MainEventBusClient;
+import org.mtr.neoforge.ModEventBusClient;
+
+@Mod(value = "jsblock", dist = Dist.CLIENT)
+public final class MainNeoForgeClient {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Joban Client Mod");
+
+    public MainNeoForgeClient(IEventBus modEventBus) {
+        JCMClientConfig.init();
+        NeoForgeNetworking.registerClient();
+        JCMClientScreens.register();
+        MTRScriptingMod.init();
+        MainEventBusClient.endClientTickRunnable = JCMClientLifecycle::tickClient;
+        MainEventBusClient.clientDisconnectRunnable = JCMClientLifecycle::clearClientCaches;
+        ModEventBusClient.resourceReloadRunnable = JCMClientReloadHooks::reloadClientResources;
+        LOGGER.info("Joban Client Mod NeoForge client initialized");
+    }
+}
