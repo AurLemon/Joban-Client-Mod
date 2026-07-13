@@ -1,7 +1,8 @@
 package com.lx862.jcm.mod.client.screen;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -12,12 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PidsPresetMetadataParserTest {
 
-    private static final Path RESOURCE_PATH = Path.of("/home/aurlemon/code/Joban-Client-Mod/neoforge/src/main/resources/assets/jsblock/joban_custom_resources.json");
-    private static final Path PIDS_1A_SCRIPT_PATH = Path.of("/home/aurlemon/code/Joban-Client-Mod/neoforge/src/main/resources/assets/jsblock/scripts/builtin/pids_1a.js");
+    private static final String RESOURCE_PATH = "/assets/jsblock/joban_custom_resources.json";
+    private static final String PIDS_1A_SCRIPT_PATH = "/assets/jsblock/scripts/builtin/pids_1a.js";
 
     @Test
     void marksOnlyPids1aAsSupportedScriptPresetInMvp() throws Exception {
-        List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parse(Files.readString(RESOURCE_PATH));
+        List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parse(readResource(RESOURCE_PATH));
         PidsPresetMetadata pids1a = findById(presets, "pids_1a");
         PidsPresetMetadata rvPids = findById(presets, "rv_pids");
         PidsPresetMetadata lcdPids = findById(presets, "lcd_pids");
@@ -39,7 +40,7 @@ class PidsPresetMetadataParserTest {
 
     @Test
     void filtersAllowedAndSupportedPresetsByPidsType() throws Exception {
-        List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parse(Files.readString(RESOURCE_PATH));
+        List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parse(readResource(RESOURCE_PATH));
         List<PidsPresetMetadata> pids1aAllowed = presets.stream().filter(preset -> preset.isAllowedFor("pids_1a")).toList();
         List<PidsPresetMetadata> pids4Allowed = presets.stream().filter(preset -> preset.isAllowedFor("pids_4")).toList();
         List<PidsPresetMetadata> pids4Supported = pids4Allowed.stream().filter(PidsPresetMetadata::isSupportedInMvp).toList();
@@ -53,7 +54,7 @@ class PidsPresetMetadataParserTest {
 
     @Test
     void describesSupportStatusConsistently() throws Exception {
-        List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parse(Files.readString(RESOURCE_PATH));
+        List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parse(readResource(RESOURCE_PATH));
         PidsPresetMetadata pids1a = findById(presets, "pids_1a");
         PidsPresetMetadata rvPids = findById(presets, "rv_pids");
 
@@ -172,7 +173,7 @@ class PidsPresetMetadataParserTest {
 
     @Test
     void marksPresetAsNativeWhenItEmbedsBuiltinPids1aScriptText() throws Exception {
-        String pids1aScript = Files.readString(PIDS_1A_SCRIPT_PATH);
+        String pids1aScript = readResource(PIDS_1A_SCRIPT_PATH);
         List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parseAll(List.of(
                 """
                 {
@@ -204,7 +205,7 @@ class PidsPresetMetadataParserTest {
 
     @Test
     void marksPresetAsNativeWhenItUsesMtr4PrependExpressionsKey() throws Exception {
-        String pids1aScript = Files.readString(PIDS_1A_SCRIPT_PATH);
+        String pids1aScript = readResource(PIDS_1A_SCRIPT_PATH);
         List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parseAll(List.of(
                 """
                 {
@@ -238,6 +239,15 @@ class PidsPresetMetadataParserTest {
 
     private static PidsPresetMetadata findById(List<PidsPresetMetadata> presets, String id) {
         return presets.stream().filter(preset -> preset.id().equals(id)).findFirst().orElse(null);
+    }
+
+    private static String readResource(String resourcePath) throws IOException {
+        try (InputStream inputStream = PidsPresetMetadataParserTest.class.getResourceAsStream(resourcePath)) {
+            if (inputStream == null) {
+                throw new IOException("Missing test resource: " + resourcePath);
+            }
+            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private static String toJsonStringLiteral(String value) {

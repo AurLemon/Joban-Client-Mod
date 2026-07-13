@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SANDBOX_DIR="${SANDBOX_DIR:-$HOME/code/sandbox/Joban-Client-Mod}"
+LOCK_FILE="${LOCK_FILE:-$HOME/.cache/jcm-sync-sandbox.lock}"
 DEFAULT_SOURCE_DIR="$ROOT_DIR"
 
 if [[ "$ROOT_DIR" == *"/code/sandbox/"* ]]; then
@@ -23,6 +24,9 @@ SOURCE_NEOFORGE_LIBS_DIR="${SOURCE_NEOFORGE_LIBS_DIR:-$SOURCE_DIR/neoforge/build
 SANDBOX_NEOFORGE_LIBS_DIR="${SANDBOX_NEOFORGE_LIBS_DIR:-$SANDBOX_DIR/neoforge/build/libs}"
 
 mkdir -p "$SANDBOX_DIR"
+mkdir -p "$(dirname "$LOCK_FILE")"
+exec 9>"$LOCK_FILE"
+flock 9
 
 rsync -a --delete \
   --exclude '.git' \
