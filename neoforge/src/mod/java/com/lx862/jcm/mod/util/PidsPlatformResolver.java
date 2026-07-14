@@ -1,7 +1,12 @@
 package com.lx862.jcm.mod.util;
 
 import com.lx862.jcm.mod.scripting.vehicle.VehicleMtrDataRegistry;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import org.mtr.client.MinecraftClientData;
 import org.mtr.core.data.Platform;
@@ -12,6 +17,8 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
 public final class PidsPlatformResolver {
     private static final int SEARCH_RADIUS = 5;
     private static final int SEARCH_Y_OFFSET = 4;
+    private static final Constructor<?> BLOCK_POS_CONSTRUCTOR = resolveBlockPosConstructor();
+    private static final Method FIND_CLOSE_PLATFORM_METHOD = resolveFindClosePlatformMethod();
 
     private PidsPlatformResolver() {
     }
@@ -108,18 +115,67 @@ public final class PidsPlatformResolver {
     private static LongArrayList findNearbyPlatformIdsOrdered(Position blockPosition) {
         Position anchor = new Position(blockPosition.getX(), blockPosition.getY() - SEARCH_Y_OFFSET, blockPosition.getZ());
         LongArrayList nearbyPlatformIds = new LongArrayList();
+        invokeFindClosePlatform(anchor, nearbyPlatformIds);
+        if (!nearbyPlatformIds.isEmpty()) {
+            return nearbyPlatformIds;
+        }
 
-        MinecraftClientData.getInstance().platformIdToPosition.long2ObjectEntrySet().stream()
+        MinecraftClientData clientData = MinecraftClientData.getInstance();
+        Map<Long, Position> candidatePositions = new LinkedHashMap<>();
+
+        clientData.platformIdToPosition.long2ObjectEntrySet().forEach(entry -> candidatePositions.put(entry.getLongKey(), entry.getValue()));
+        clientData.platformIdMap.forEach((platformId, platform) -> addPlatformCenter(candidatePositions, platformId, platform));
+        VehicleMtrDataRegistry.mtrData.platformIdMap.forEach((platformId, platform) -> addPlatformCenter(candidatePositions, platformId, platform));
+
+        candidatePositions.entrySet().stream()
                 .filter(entry -> isWithinRange(anchor, entry.getValue()))
                 .sorted(Comparator
-                        .comparingLong((org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<Position> entry) -> distanceSquared(anchor, entry.getValue()))
-                        .thenComparingLong(org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry::getLongKey))
-                .forEachOrdered(entry -> nearbyPlatformIds.add(entry.getLongKey()));
+                        .comparingLong((Map.Entry<Long, Position> entry) -> distanceSquared(anchor, entry.getValue()))
+                        .thenComparingLong(Map.Entry::getKey))
+                .forEachOrdered(entry -> nearbyPlatformIds.add(entry.getKey()));
 
         return nearbyPlatformIds;
     }
 
+    private static void addPlatformCenter(Map<Long, Position> candidatePositions, long platformId, Platform platform) {
+        if (platformId <= 0 || platform == null || candidatePositions.containsKey(platformId)) {
+            return;
+        }
+
+        Position center = platform.getMidPosition();
+        if (center != null) {
+            candidatePositions.put(platformId, center);
+        }
+    }
+
     private static String blankToNull(String value) {
         return value == null || value.isEmpty() ? null : value;
+    }
+
+    private static Constructor<?> resolveBlockPosConstructor() {
+        try {
+            return Class.forName("net.minecraft.core.BlockPos").getConstructor(int.class, int.class, int.class);
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private static Method resolveFindClosePlatformMethod() {
+        try {
+            return Class.forName("org.mtr.MTRClient").getMethod("findClosePlatform", BlockPos.class, int.class, java.util.function.Consumer.class);
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private static void invokeFindClosePlatform(Position anchor, LongArrayList nearbyPlatformIds) {
+        if (BLOCK_POS_CONSTRUCTOR == null || FIND_CLOSE_PLATFORM_METHOD == null) {
+            return;
+        }
+        try {
+            Object anchorBlockPos = BLOCK_POS_CONSTRUCTOR.newInstance((int) anchor.getX(), (int) anchor.getY(), (int) anchor.getZ());
+            FIND_CLOSE_PLATFORM_METHOD.invoke(null, anchorBlockPos, SEARCH_RADIUS, (java.util.function.Consumer<Platform>) platform -> nearbyPlatformIds.add(platform.getId()));
+        } catch (InstantiationException | IllegalAccessException | InvocationTargetException ignored) {
+        }
     }
 }

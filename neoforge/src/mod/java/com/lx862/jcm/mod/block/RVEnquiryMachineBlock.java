@@ -60,7 +60,7 @@ public final class RVEnquiryMachineBlock extends HorizontalDirectionalBlock impl
             return null;
         }
         return defaultBlockState()
-                .setValue(FACING, context.getHorizontalDirection().getOpposite())
+                .setValue(FACING, context.getHorizontalDirection())
                 .setValue(HALF, DoubleBlockHalf.LOWER);
     }
 

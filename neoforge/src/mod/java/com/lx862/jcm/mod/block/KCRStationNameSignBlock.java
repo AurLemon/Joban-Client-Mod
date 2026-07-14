@@ -54,7 +54,7 @@ public final class KCRStationNameSignBlock extends BaseEntityBlock implements En
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState()
-                .setValue(FACING, context.getHorizontalDirection().getOpposite())
+                .setValue(FACING, context.getHorizontalDirection())
                 .setValue(EXIT_ON_LEFT, true);
     }
 

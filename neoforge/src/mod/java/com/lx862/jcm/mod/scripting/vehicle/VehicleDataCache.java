@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import org.mtr.client.MinecraftClientData;
 import org.mtr.core.data.Platform;
+import org.mtr.core.data.Route;
 import org.mtr.core.data.Siding;
 import org.mtr.core.data.SimplifiedRoute;
 import org.mtr.core.data.SimplifiedRoutePlatform;
@@ -173,15 +174,17 @@ public final class VehicleDataCache {
                 Platform platform = VehicleMtrDataRegistry.resolvePlatform(clientData, simplifiedStop.platformId);
                 readiness.require(simplifiedStop.stationId == 0 || station != null);
                 readiness.require(simplifiedStop.platformId == 0 || platform != null);
-                String stationName = station == null ? platform == null ? "" : platform.getName() : station.getName();
+                String stationName = resolveStationName(station, platform, null);
+                String customDestination = normalizeDestination(simplifiedStop.customDestination);
+                String destination = resolveFullStopDestination(route, stopIndex, simplifiedStop, platform, customDestination);
 
                 FullStop stop = new FullStop(
                         route,
                         station,
                         platform,
                         stationName,
-                        simplifiedStop.destination,
-                        simplifiedStop.customDestination,
+                        destination,
+                        customDestination,
                         simplifiedStop.distance,
                         simplifiedStop.turnbackPlatform);
                 stop.destinationStation = destinationStation;
@@ -244,13 +247,18 @@ public final class VehicleDataCache {
             for (SimplifiedRoutePlatform routePlatform : routePlatforms) {
                 Station station = VehicleMtrDataRegistry.resolveStation(clientData, routePlatform.getStationId());
                 Platform platform = VehicleMtrDataRegistry.resolvePlatform(clientData, routePlatform.getPlatformId());
+                String stationName = resolveStationName(station, platform, routePlatform.getStationName());
+                String destination = normalizeDestination(routePlatform.getDestination());
+                if (destination.isEmpty()) {
+                    destination = resolveStationName(destinationStation, null, null);
+                }
 
                 FullStop stop = new FullStop(
                         route,
                         station,
                         platform,
-                        routePlatform.getStationName(),
-                        routePlatform.getDestination(),
+                        stationName,
+                        destination,
                         "",
                         -1,
                         false);
@@ -259,12 +267,12 @@ public final class VehicleDataCache {
                 routePlatform.forEach((color, names) -> names.forEach(routeName -> stop.routeInterchanges.add(new RouteInterchangeData(color, routeName))));
 
                 if (station != null) {
-                    station.getInterchangeStationNameToColorToRouteNamesMap(true).forEach((stationName, interchanges) -> {
-                        if (stationName.equals(station.getName())) {
+                    station.getInterchangeStationNameToColorToRouteNamesMap(true).forEach((interchangeStationName, interchanges) -> {
+                        if (interchangeStationName.equals(station.getName())) {
                             return;
                         }
 
-                        List<RouteInterchangeData> connecting = stop.connectingInterchanges.computeIfAbsent(stationName, ignored -> new ArrayList<>());
+                        List<RouteInterchangeData> connecting = stop.connectingInterchanges.computeIfAbsent(interchangeStationName, ignored -> new ArrayList<>());
                         interchanges.forEach((color, routeNames) -> routeNames.forEach(routeName -> connecting.add(new RouteInterchangeData(color, routeName))));
                     });
                 }
@@ -297,6 +305,62 @@ public final class VehicleDataCache {
         if (route != null && !routes.contains(route)) {
             routes.add(route);
         }
+    }
+
+    private static String resolveFullStopDestination(
+            SimplifiedRoute route,
+            int stopIndex,
+            SimplifiedStopData simplifiedStop,
+            Platform platform,
+            String customDestination) {
+        String destination = normalizeDestination(simplifiedStop.destination);
+        if (!destination.isEmpty()) {
+            return destination;
+        }
+        if (!customDestination.isEmpty()) {
+            return customDestination;
+        }
+        if (route != null) {
+            List<SimplifiedRoutePlatform> routePlatforms = route.getPlatforms();
+            if (stopIndex >= 0 && stopIndex < routePlatforms.size()) {
+                String routePlatformDestination = normalizeDestination(routePlatforms.get(stopIndex).getDestination());
+                if (!routePlatformDestination.isEmpty()) {
+                    return routePlatformDestination;
+                }
+            }
+        }
+        return resolveStationName(null, platform, null);
+    }
+
+    private static String resolveStationName(Station station, Platform platform, String explicitName) {
+        if (station != null) {
+            String stationName = normalizeDestination(station.getName());
+            if (!stationName.isEmpty()) {
+                return stationName;
+            }
+        }
+        String explicitStationName = normalizeDestination(explicitName);
+        if (!explicitStationName.isEmpty()) {
+            return explicitStationName;
+        }
+        if (platform != null) {
+            String platformStationName = normalizeDestination(platform.getStationName());
+            if (!platformStationName.isEmpty()) {
+                return platformStationName;
+            }
+            String platformName = normalizeDestination(platform.getName());
+            if (!platformName.isEmpty()) {
+                return platformName;
+            }
+        }
+        return "";
+    }
+
+    private static String normalizeDestination(String value) {
+        if (value == null || Route.destinationIsReset(value)) {
+            return "";
+        }
+        return value;
     }
 
     public static void requestMissingMtrData(SimplifiedStopsData stopsData, long sidingId) {

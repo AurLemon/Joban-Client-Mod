@@ -5,6 +5,7 @@ import com.lx862.jcm.mod.scripting.vehicle.VehicleRuntimeBridge;
 import java.util.Locale;
 import org.mtr.client.MinecraftClientData;
 import org.mtr.core.data.Platform;
+import org.mtr.core.operation.ArrivalResponse;
 
 public final class PidsDynamicTextResolver {
     private PidsDynamicTextResolver() {
@@ -19,11 +20,25 @@ public final class PidsDynamicTextResolver {
             String weatherChinString,
             int worldPlayerCount,
             VehicleRuntimeBridge.VehicleRuntimeState nearestVehicle) {
-        String vehicleRouteId = nearestVehicle == null ? "" : Long.toString(nearestVehicle.thisRouteId());
+        return resolve(text, timeString, worldDay, weatherString, timePeriod, weatherChinString, worldPlayerCount, nearestVehicle, null);
+    }
+
+    public static String resolve(
+            String text,
+            String timeString,
+            int worldDay,
+            String weatherString,
+            String timePeriod,
+            String weatherChinString,
+            int worldPlayerCount,
+            VehicleRuntimeBridge.VehicleRuntimeState nearestVehicle,
+            ArrivalResponse arrival) {
+        Platform arrivalPlatform = resolveArrivalPlatform(arrival);
+        String vehicleRouteId = nearestVehicle == null ? fallbackArrivalRouteId(arrival) : Long.toString(nearestVehicle.thisRouteId());
         String vehicleSidingId = nearestVehicle == null ? "" : Long.toString(nearestVehicle.sidingId());
         String vehicleStopCount = nearestVehicle == null ? "0" : Integer.toString(nearestVehicle.stopCount());
         String vehicleRouteCount = nearestVehicle == null ? "0" : Integer.toString(nearestVehicle.routeCount());
-        String vehicleCarCount = nearestVehicle == null ? "0" : Integer.toString(nearestVehicle.carCount());
+        String vehicleCarCount = nearestVehicle == null ? fallbackArrivalCarCount(arrival) : Integer.toString(nearestVehicle.carCount());
         String vehicleSpeed = nearestVehicle == null ? "0.0" : String.format(Locale.ROOT, "%.1f", nearestVehicle.speedMetersPerSecond());
         String vehicleSpeedKmh = nearestVehicle == null ? "0.0" : String.format(Locale.ROOT, "%.1f", nearestVehicle.speedMetersPerSecond() * 3.6D);
         String vehicleManual = nearestVehicle != null && nearestVehicle.currentlyManual() ? "true" : "false";
@@ -31,7 +46,9 @@ public final class PidsDynamicTextResolver {
         String vehicleManualToAutomaticTime = nearestVehicle == null ? "-1" : Integer.toString(nearestVehicle.manualToAutomaticTime());
         String vehicleOnRoute = nearestVehicle != null && nearestVehicle.onRoute() ? "true" : "false";
         String vehicleReversed = nearestVehicle != null && nearestVehicle.reversed() ? "true" : "false";
-        String vehicleTerminating = nearestVehicle != null && nearestVehicle.terminating() ? "true" : "false";
+        String vehicleTerminating = nearestVehicle != null
+                ? Boolean.toString(nearestVehicle.terminating())
+                : Boolean.toString(arrival != null && arrival.getIsTerminating());
         String vehiclePowerLevel = nearestVehicle == null ? "0" : Integer.toString(nearestVehicle.powerLevel());
         String vehicleNotchPosition = nearestVehicle == null ? "0.00" : String.format(Locale.ROOT, "%.2f", nearestVehicle.powerLevel() / 5.0D);
         String vehicleAcceleration = nearestVehicle == null ? "0.0" : String.format(Locale.ROOT, "%.2f", nearestVehicle.acceleration());
@@ -55,11 +72,13 @@ public final class PidsDynamicTextResolver {
         String vehicleFirstCarRailProgress = nearestVehicle == null ? "0.0" : String.format(Locale.ROOT, "%.2f", nearestVehicle.firstCarRailProgress());
         String vehicleLastCarRailProgress = nearestVehicle == null ? "0.0" : String.format(Locale.ROOT, "%.2f", nearestVehicle.lastCarRailProgress());
         VehicleRuntimeBridge.VehicleRuntimeStop nextStop = nearestVehicle == null ? null : selectDisplayStop(nearestVehicle);
-        String vehiclePlatformId = nearestVehicle == null ? "" : getEffectivePlatformId(nearestVehicle, nextStop);
-        String vehicleDestination = nextStop == null ? "" : getDisplayDestination(nextStop);
+        String vehiclePlatformId = nearestVehicle == null
+                ? fallbackArrivalPlatformId(arrival)
+                : getEffectivePlatformId(nearestVehicle, nextStop);
+        String vehicleDestination = nextStop == null ? fallbackArrivalDestination(arrival) : getDisplayDestination(nextStop);
         String vehicleDestinationStation = nextStop == null ? "" : blankToEmpty(nextStop.destinationStationName());
-        String vehicleStation = nextStop == null ? "" : blankToEmpty(nextStop.stationName());
-        String vehicleNextPlatform = nextStop == null ? "" : getDisplayPlatform(nextStop);
+        String vehicleStation = nextStop == null ? fallbackArrivalStation(arrival, arrivalPlatform) : blankToEmpty(nextStop.stationName());
+        String vehicleNextPlatform = nextStop == null ? fallbackArrivalPlatform(arrival, arrivalPlatform) : getDisplayPlatform(nextStop);
         String vehicleTurnbackPlatform = nextStop != null && nextStop.turnbackPlatform() ? "true" : "false";
         String vehicleReverseAtPlatform = nextStop != null && nextStop.reverseAtPlatform() ? "true" : "false";
         String vehicleRoundUpRouteId = nextStop == null || nextStop.roundUpRouteId() == 0 ? "" : Long.toString(nextStop.roundUpRouteId());
@@ -131,6 +150,10 @@ public final class PidsDynamicTextResolver {
                 state.railProgress());
     }
 
+    public static VehicleRuntimeBridge.VehicleRuntimeStop selectDisplayStopForDebug(VehicleRuntimeBridge.VehicleRuntimeState state) {
+        return state == null ? null : selectDisplayStop(state);
+    }
+
     private static VehicleRuntimeBridge.VehicleRuntimeStop findEffectiveCurrentPlatformStop(
             VehicleRuntimeBridge.VehicleRuntimeState state) {
         return VehicleRuntimeBridge.VehicleRuntimeState.findEffectiveCurrentPlatformStop(
@@ -153,12 +176,64 @@ public final class PidsDynamicTextResolver {
         return value == null ? "" : value;
     }
 
+    private static Platform resolveArrivalPlatform(ArrivalResponse arrival) {
+        if (arrival == null || arrival.getPlatformId() == 0) {
+            return null;
+        }
+        return resolvePlatform(arrival.getPlatformId());
+    }
+
+    private static String fallbackArrivalRouteId(ArrivalResponse arrival) {
+        return arrival == null || arrival.getRouteId() == 0 ? "" : Long.toString(arrival.getRouteId());
+    }
+
+    private static String fallbackArrivalPlatformId(ArrivalResponse arrival) {
+        return arrival == null || arrival.getPlatformId() == 0 ? "" : Long.toString(arrival.getPlatformId());
+    }
+
+    private static String fallbackArrivalDestination(ArrivalResponse arrival) {
+        return arrival == null ? "" : blankToEmpty(arrival.getDestination());
+    }
+
+    private static String fallbackArrivalStation(ArrivalResponse arrival, Platform arrivalPlatform) {
+        String stationName = arrivalPlatform == null ? "" : getPlatformStationName(arrivalPlatform);
+        if (!stationName.isEmpty()) {
+            return stationName;
+        }
+        if (arrival == null) {
+            return "";
+        }
+        return blankToEmpty(arrival.getPlatformName());
+    }
+
+    private static String fallbackArrivalPlatform(ArrivalResponse arrival, Platform arrivalPlatform) {
+        if (arrivalPlatform != null) {
+            String platformName = getPlatformDisplayName(arrivalPlatform);
+            if (!platformName.isEmpty()) {
+                return platformName;
+            }
+        }
+        return arrival == null ? "" : blankToEmpty(arrival.getPlatformName());
+    }
+
+    private static String fallbackArrivalCarCount(ArrivalResponse arrival) {
+        return arrival == null ? "0" : Integer.toString(arrival.getCarCount());
+    }
+
     private static String getDisplayDestination(VehicleRuntimeBridge.VehicleRuntimeStop stop) {
         String customDestination = blankToEmpty(stop.customDestination());
         if (!customDestination.isEmpty()) {
             return customDestination;
         }
-        return blankToEmpty(stop.destination());
+        String destination = blankToEmpty(stop.destination());
+        if (!destination.isEmpty()) {
+            return destination;
+        }
+        String destinationStationName = blankToEmpty(stop.destinationStationName());
+        if (!destinationStationName.isEmpty()) {
+            return destinationStationName;
+        }
+        return blankToEmpty(stop.stationName());
     }
 
     private static String getDisplayPlatform(VehicleRuntimeBridge.VehicleRuntimeStop stop) {
@@ -192,5 +267,9 @@ public final class PidsDynamicTextResolver {
         }
 
         return blankToEmpty(platform.getStationName());
+    }
+
+    private static String getPlatformStationName(Platform platform) {
+        return platform == null ? "" : blankToEmpty(platform.getStationName());
     }
 }

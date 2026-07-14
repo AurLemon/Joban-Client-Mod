@@ -61,7 +61,7 @@ public final class MTREnquiryMachineBlock extends HorizontalDirectionalBlock imp
             return null;
         }
         return defaultBlockState()
-                .setValue(FACING, context.getHorizontalDirection().getOpposite())
+                .setValue(FACING, context.getHorizontalDirection())
                 .setValue(HALF, DoubleBlockHalf.LOWER);
     }
 

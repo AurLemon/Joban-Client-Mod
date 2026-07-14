@@ -30,6 +30,7 @@ final class Pids1aRuntimeLogic {
     static String getEtaCycle(long arrivalMillis, long millisOffset, long nowMillis) {
         long etaMillis = ArrivalTimeSupport.remainingMillis(arrivalMillis, millisOffset, nowMillis);
         long etaSeconds = Math.max(0L, etaMillis / 1000L);
+        String minuteLabel = PidsTextLocaleSupport.useSimplifiedChinese() ? "分钟" : "分鐘";
         if (etaSeconds <= 0L) {
             return "";
         }
@@ -38,9 +39,9 @@ final class Pids1aRuntimeLogic {
         }
         long etaMinutes = etaSeconds / 60L;
         if (etaMillis <= 120_000L) {
-            return etaMinutes + " 分鐘|" + etaMinutes + " min";
+            return etaMinutes + " " + minuteLabel + "|" + etaMinutes + " min";
         }
-        return etaMinutes + " 分鐘|" + etaMinutes + " mins";
+        return etaMinutes + " " + minuteLabel + "|" + etaMinutes + " mins";
     }
 
     static String getCarCycle(int carCount) {
@@ -51,9 +52,11 @@ final class Pids1aRuntimeLogic {
     }
 
     private static String[] getCircularPrefixSplit(Route.CircularState circularState) {
+        String clockwise = PidsTextLocaleSupport.useSimplifiedChinese() ? "顺时针经" : "順時針經";
+        String anticlockwise = PidsTextLocaleSupport.useSimplifiedChinese() ? "逆时针经" : "逆時針經";
         return switch (circularState) {
-            case CLOCKWISE -> new String[]{"順時針經", "Clockwise via "};
-            case ANTICLOCKWISE -> new String[]{"逆時針經", "Anticlockwise via "};
+            case CLOCKWISE -> new String[]{clockwise, "Clockwise via "};
+            case ANTICLOCKWISE -> new String[]{anticlockwise, "Anticlockwise via "};
             default -> new String[]{""};
         };
     }

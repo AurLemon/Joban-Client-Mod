@@ -60,21 +60,21 @@ public final class ButterflyLightBlockEntityRenderer implements BlockEntityRende
 
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.5D, 0.5D);
+        poseStack.scale(1 / 16F, 1 / 16F, 1 / 16F);
         poseStack.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
         poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-        poseStack.translate(-0.375D, 0.1875D, -0.13D);
-        poseStack.scale(1 / 16F, 1 / 16F, 1 / 16F);
+        poseStack.translate(-8.0D, 3.0D, -2.05D);
 
         var consumer = bufferSource.getBuffer(RenderType.beaconBeam(TEXTURE, true));
         var matrix = poseStack.last().pose();
-        addQuad(consumer, matrix, 2, 0, 14, 5);
+        addQuad(consumer, matrix, 2, 0, 14, 5, 4.0F);
         poseStack.popPose();
     }
 
-    private static void addQuad(com.mojang.blaze3d.vertex.VertexConsumer consumer, org.joml.Matrix4f matrix, float x1, float y1, float x2, float y2) {
-        consumer.addVertex(matrix, x1, y1, 0).setUv(0, 0).setColor(255, 255, 255, 255).setLight(LightTexture.FULL_BRIGHT).setOverlay(OverlayTexture.NO_OVERLAY);
-        consumer.addVertex(matrix, x1, y2, 0).setUv(0, 1).setColor(255, 255, 255, 255).setLight(LightTexture.FULL_BRIGHT).setOverlay(OverlayTexture.NO_OVERLAY);
-        consumer.addVertex(matrix, x2, y2, 0).setUv(1, 1).setColor(255, 255, 255, 255).setLight(LightTexture.FULL_BRIGHT).setOverlay(OverlayTexture.NO_OVERLAY);
-        consumer.addVertex(matrix, x2, y1, 0).setUv(1, 0).setColor(255, 255, 255, 255).setLight(LightTexture.FULL_BRIGHT).setOverlay(OverlayTexture.NO_OVERLAY);
+    private static void addQuad(com.mojang.blaze3d.vertex.VertexConsumer consumer, org.joml.Matrix4f matrix, float x1, float y1, float x2, float y2, float z) {
+        consumer.addVertex(matrix, x1, y1, z).setUv(0, 0).setColor(255, 255, 255, 255).setLight(LightTexture.FULL_BRIGHT).setOverlay(OverlayTexture.NO_OVERLAY).setNormal(0.0F, 0.0F, 1.0F);
+        consumer.addVertex(matrix, x1, y2, z).setUv(0, 1).setColor(255, 255, 255, 255).setLight(LightTexture.FULL_BRIGHT).setOverlay(OverlayTexture.NO_OVERLAY).setNormal(0.0F, 0.0F, 1.0F);
+        consumer.addVertex(matrix, x2, y2, z).setUv(1, 1).setColor(255, 255, 255, 255).setLight(LightTexture.FULL_BRIGHT).setOverlay(OverlayTexture.NO_OVERLAY).setNormal(0.0F, 0.0F, 1.0F);
+        consumer.addVertex(matrix, x2, y1, z).setUv(1, 0).setColor(255, 255, 255, 255).setLight(LightTexture.FULL_BRIGHT).setOverlay(OverlayTexture.NO_OVERLAY).setNormal(0.0F, 0.0F, 1.0F);
     }
 }

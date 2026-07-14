@@ -10,6 +10,7 @@ import com.lx862.jcm.mod.block.FareSaverBlock;
 import com.lx862.jcm.mod.block.FireAlarmBlock;
 import com.lx862.jcm.mod.block.KCRStationNameSignBlock;
 import com.lx862.jcm.mod.block.LightBlock;
+import com.lx862.jcm.mod.block.LightLanternBlock;
 import com.lx862.jcm.mod.block.KCREnquiryMachineBlock;
 import com.lx862.jcm.mod.block.MTREnquiryMachineBlock;
 import com.lx862.jcm.mod.block.MTREnquiryMachineWallBlock;
@@ -26,6 +27,8 @@ import com.lx862.jcm.mod.block.SoundLooperBlock;
 import com.lx862.jcm.mod.block.SpotLampBlock;
 import com.lx862.jcm.mod.block.StationNameStandingBlock;
 import com.lx862.jcm.mod.block.SubsidyMachineBlock;
+import com.lx862.jcm.mod.block.ThalesTicketBarrier;
+import com.lx862.jcm.mod.block.ThalesTicketBarrierBareBlock;
 import com.lx862.jcm.mod.Constants;
 import com.mojang.serialization.MapCodec;
 import java.util.LinkedHashMap;
@@ -112,7 +115,7 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> KCR_TRESPASS_SIGN = registerFacingLeftBlock("kcr_trespass_sign", 4.0F);
     public static final DeferredBlock<Block> LCD_PIDS = registerLcdPidsBlock("lcd_pids");
     public static final DeferredBlock<Block> LIGHT_BLOCK = registerBehaviorLightBlock("light_block", 1.0F);
-    public static final DeferredBlock<Block> LIGHT_LANTERN = registerFacingBlock("light_lantern", 4.0F);
+    public static final DeferredBlock<Block> LIGHT_LANTERN = registerLightLanternBlock("light_lantern", 4.0F);
     public static final DeferredBlock<Block> LRT_INTER_CAR_BARRIER_LEFT = registerFacingBlock("lrt_inter_car_barrier_left", 4.0F);
     public static final DeferredBlock<Block> LRT_INTER_CAR_BARRIER_MIDDLE = registerFacingBlock("lrt_inter_car_barrier_middle", 4.0F);
     public static final DeferredBlock<Block> LRT_INTER_CAR_BARRIER_RIGHT = registerFacingBlock("lrt_inter_car_barrier_right", 4.0F);
@@ -137,7 +140,9 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> SIGNAL_LIGHT_RED_2 = registerSignalLightBlock("signal_light_red_2", 4.0F);
     public static final DeferredBlock<Block> SIL_EMG_STOP_BUTTON = registerFacingThirdBlock("sil_emg_stop_button", 4.0F);
     public static final DeferredBlock<Block> SOUND_LOOPER = registerSoundLooperBlock("sound_looper", 2.0F);
-    public static final DeferredBlock<Block> SPOT_LAMP = register("spot_lamp", () -> new SpotLampBlock(baseProperties(3.0F)));
+    public static final DeferredBlock<Block> SPOT_LAMP = register(
+            "spot_lamp",
+            () -> new SpotLampBlock(baseProperties(3.0F).lightLevel(state -> state.getValue(SpotLampBlock.LIT) ? 15 : 0)));
     public static final DeferredBlock<Block> STATION_CEILING_WRL = registerFacingLeftBlock("station_ceiling_wrl", 4.0F);
     public static final DeferredBlock<Block> STATION_CEILING_WRL_POLE = registerFacingLeftSlabBlock("station_ceiling_wrl_pole", 4.0F);
     public static final DeferredBlock<Block> STATION_CEILING_WRL_SINGLE = registerFacingBlock("station_ceiling_wrl_single", 4.0F);
@@ -147,9 +152,9 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> STATION_NAME_STANDING = registerStationNameStandingBlock("station_name_standing", 4.0F);
     public static final DeferredBlock<Block> SUBSIDY_MACHINE = registerSubsidyMachineBlock("subsidy_machine", 4.0F);
     public static final DeferredBlock<Block> TCL_EMG_STOP_BUTTON = registerFacingBlock("tcl_emg_stop_button", 4.0F);
-    public static final DeferredBlock<Block> THALES_TICKET_BARRIER_BARE = registerTicketBarrierTypeBlock("thales_ticket_barrier_bare", 4.0F);
-    public static final DeferredBlock<Block> THALES_TICKET_BARRIER_ENTRANCE = registerTicketBarrierOpenBlock("thales_ticket_barrier_entrance", 4.0F);
-    public static final DeferredBlock<Block> THALES_TICKET_BARRIER_EXIT = registerTicketBarrierOpenBlock("thales_ticket_barrier_exit", 4.0F);
+    public static final DeferredBlock<Block> THALES_TICKET_BARRIER_BARE = registerThalesTicketBarrierBareBlock("thales_ticket_barrier_bare", 4.0F);
+    public static final DeferredBlock<Block> THALES_TICKET_BARRIER_ENTRANCE = registerThalesTicketBarrierBlock("thales_ticket_barrier_entrance", true);
+    public static final DeferredBlock<Block> THALES_TICKET_BARRIER_EXIT = registerThalesTicketBarrierBlock("thales_ticket_barrier_exit", false);
     public static final DeferredBlock<Block> TML_EMG_STOP_BUTTON = registerFacingThirdBlock("tml_emg_stop_button", 4.0F);
     public static final DeferredBlock<Block> TRAIN_MODEL_E44 = registerFacingLeftBlock("train_model_e44", 0.5F);
     public static final DeferredBlock<Block> WATER_MACHINE = registerFacingHalfBlock("water_machine", 4.0F);
@@ -243,6 +248,10 @@ public final class JCMBlocks {
         return register(name, () -> new LightBlock(baseProperties(strength)));
     }
 
+    private static DeferredBlock<Block> registerLightLanternBlock(String name, float strength) {
+        return register(name, () -> new LightLanternBlock(baseProperties(strength).lightLevel(state -> state.getValue(LightLanternBlock.LIT) ? 15 : 0)));
+    }
+
     private static DeferredBlock<Block> registerMtrEnquiryMachineBlock(String name, float strength) {
         return register(name, () -> new MTREnquiryMachineBlock(baseProperties(strength)));
     }
@@ -323,12 +332,12 @@ public final class JCMBlocks {
         return register(name, () -> new com.lx862.jcm.mod.block.SignalLightBlock(baseProperties(strength), type));
     }
 
-    private static DeferredBlock<Block> registerTicketBarrierTypeBlock(String name, float strength) {
-        return register(name, () -> new TicketBarrierTypeBlock(baseProperties(strength)));
+    private static DeferredBlock<Block> registerThalesTicketBarrierBareBlock(String name, float strength) {
+        return register(name, () -> new ThalesTicketBarrierBareBlock(baseProperties(strength)));
     }
 
-    private static DeferredBlock<Block> registerTicketBarrierOpenBlock(String name, float strength) {
-        return register(name, () -> new TicketBarrierOpenBlock(baseProperties(strength)));
+    private static DeferredBlock<Block> registerThalesTicketBarrierBlock(String name, boolean isEntrance) {
+        return register(name, () -> new ThalesTicketBarrier(baseProperties(4.0F), isEntrance));
     }
 
     private static DeferredBlock<Block> register(String name, Supplier<Block> blockFactory) {
@@ -395,7 +404,7 @@ public final class JCMBlocks {
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+            return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
         }
 
         @Override
@@ -650,7 +659,7 @@ public final class JCMBlocks {
             BlockState state = super.getStateForPlacement(context);
             return state == null
                     ? null
-                    : state.setValue(BlockStateProperties.HORIZONTAL_FACING, context.getHorizontalDirection().getOpposite());
+                    : state.setValue(BlockStateProperties.HORIZONTAL_FACING, context.getHorizontalDirection());
         }
     }
 

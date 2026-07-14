@@ -12,4 +12,30 @@ final class PidsTextLocaleSupport {
         }
         return IGui.isCjk(text);
     }
+
+    static boolean useSimplifiedChinese() {
+        String languageCode = getLanguageCode();
+        if (languageCode == null) {
+            return false;
+        }
+        return "zh_cn".equalsIgnoreCase(languageCode) || "zh_sg".equalsIgnoreCase(languageCode);
+    }
+
+    private static String getLanguageCode() {
+        try {
+            Class<?> minecraftClass = Class.forName("net.minecraft.client.Minecraft");
+            Object minecraft = minecraftClass.getMethod("getInstance").invoke(null);
+            if (minecraft == null) {
+                return null;
+            }
+            Object options = minecraftClass.getField("options").get(minecraft);
+            if (options == null) {
+                return null;
+            }
+            Object languageCode = options.getClass().getField("languageCode").get(options);
+            return languageCode instanceof String string ? string : null;
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return null;
+        }
+    }
 }

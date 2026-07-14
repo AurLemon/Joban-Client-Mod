@@ -2,6 +2,7 @@ package com.lx862.jcm.mod.client.render;
 
 import com.lx862.jcm.mod.block.JCMPIDSBlock;
 import com.lx862.jcm.mod.block.entity.PIDSBlockEntity;
+import com.lx862.jcm.mod.client.debug.JcmDebugLog;
 import com.lx862.jcm.mod.client.screen.PidsPresetCatalog;
 import com.lx862.jcm.mod.scripting.vehicle.PidsRuntimeTextResolver;
 import com.lx862.jcm.mod.scripting.vehicle.VehicleRuntimeBridge;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.StringJoiner;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -98,6 +100,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         LongArrayList targetPlatforms = PidsPlatformResolver.resolvePlatformIds(blockEntity.getBlockPos(), blockEntity.getPlatformIds());
         ObjectArrayList<ArrivalResponse> arrivals = ArrivalsCacheClient.INSTANCE.requestArrivals(targetPlatforms);
         boolean mixedCarLength = hasMixedCarLengths(arrivals);
+        logSuspiciousState(blockEntity, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength);
 
         renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, false);
         renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, true);
@@ -187,25 +190,26 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
 
     private void drawHeader(MultiBufferSource bufferSource, Matrix4f matrix, T blockEntity, LongArrayList targetPlatforms, LayoutProfile profile) {
         drawRect(bufferSource, matrix, 1.0F, 1.0F, displayWidth - 2.0F, profile.headerHeight, profile.headerBackgroundColor);
+        float headerContentY = profile.headerContentYOffset;
 
         if (profile.showWeatherIcon && blockEntity.getLevel() != null) {
             ResourceLocation weatherTexture = getWeatherTexture(blockEntity);
             if (weatherTexture != null) {
-                drawTexturedQuad(bufferSource, matrix, weatherTexture, 3.0F, 3.0F, 8.0F, 8.0F, 1.0F, 1.0F, 1.0F, profile.headerIconAlpha, -0.012F);
+                drawTexturedQuad(bufferSource, matrix, weatherTexture, 3.0F, 3.0F + headerContentY, 8.0F, 8.0F, 1.0F, 1.0F, 1.0F, profile.headerIconAlpha, -0.012F);
             }
         }
 
         String left = getHeaderLeft(blockEntity, targetPlatforms, profile);
         float headerTextX = profile.showWeatherIcon ? 13.0F : 4.0F;
-        drawText(bufferSource, matrix, clampToWidth(left, (int) (displayWidth - 48)), headerTextX, 4.0F, profile.headerTextColor);
+        drawText(bufferSource, matrix, clampToWidth(left, (int) (displayWidth - 48)), headerTextX, 4.0F + headerContentY, profile.headerTextColor);
 
         if (profile.showClock) {
             String clock = LocalTime.now().format(CLOCK_FORMATTER);
-            drawRightAligned(bufferSource, matrix, clock, displayWidth - 4.0F, 4.0F, profile.headerTextColor);
+            drawRightAligned(bufferSource, matrix, clock, displayWidth - 4.0F, 4.0F + headerContentY, profile.headerTextColor);
         }
 
         if (profile.showPlatformSummary) {
-            drawText(bufferSource, matrix, clampToWidth(getPlatformSummary(blockEntity, targetPlatforms), (int) displayWidth - 8), 4.0F, profile.headerHeight - 7.0F, profile.subHeaderTextColor);
+            drawText(bufferSource, matrix, clampToWidth(getPlatformSummary(blockEntity, targetPlatforms), (int) displayWidth - 8), 4.0F, profile.headerHeight - 7.0F + headerContentY, profile.subHeaderTextColor);
         }
     }
 
@@ -227,6 +231,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         float right = pids1a ? displayWidth - PIDS_1A_SIDE_PADDING : displayWidth - 4.0F;
         float innerTop = pids1a ? rowY : rowY + 1.0F;
         float innerHeight = rowHeight - 2.0F;
+        float rowContentTop = innerTop + profile.rowContentYOffset;
 
         if (profile.stripedRows && rowIndex % 2 == 0) {
             drawRect(bufferSource, matrix, 2.0F, rowY, displayWidth - 4.0F, rowHeight - 1.0F, profile.rowStripeColor);
@@ -237,9 +242,9 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                 drawOverflowText(
                         bufferSource,
                         matrix,
-                        parseCustomMessageVariables(blockEntity, customMessage),
+                        parseCustomMessageVariables(blockEntity, customMessage, null),
                         left,
-                        innerTop + 1.0F,
+                        rowContentTop + 1.0F,
                         right - left,
                         profile.textOverflowMode,
                         profile.emphasisTextColor);
@@ -252,9 +257,9 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                 drawOverflowText(
                         bufferSource,
                         matrix,
-                        parseCustomMessageVariables(blockEntity, customMessage),
+                        parseCustomMessageVariables(blockEntity, customMessage, null),
                         left,
-                        innerTop + 1.0F,
+                        rowContentTop + 1.0F,
                         right - left,
                         profile.textOverflowMode,
                         profile.emphasisTextColor);
@@ -276,7 +281,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                     matrix,
                     PidsRouteBadgeFormatter.format(arrival.getRouteNumber()),
                     left + routeWidth / 2.0F,
-                    innerTop + 1.0F,
+                    rowContentTop + 1.0F,
                     routeWidth - 4.0F,
                     PidsPresetCatalog.TextOverflowMode.SCALE,
                     contrastTextColor(routeColor));
@@ -290,17 +295,18 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
 
         if (profile.showPlatformColumn && renderArrivalDetails) {
             int platformBadgeColor = normalizeColor(arrival.getRouteColor(), profile.platformBadgeColor);
+            float platformBadgeTop = rowContentTop + profile.platformBadgeYOffset;
             if (profile.showPlatformCircle) {
-                drawTexturedQuad(bufferSource, matrix, PLATFORM_CIRCLE_TEXTURE, platformLeft, innerTop, platformWidth, innerHeight, colorRed(platformBadgeColor), colorGreen(platformBadgeColor), colorBlue(platformBadgeColor), 1.0F, -0.012F);
+                drawTexturedQuad(bufferSource, matrix, PLATFORM_CIRCLE_TEXTURE, platformLeft, platformBadgeTop, platformWidth, innerHeight, colorRed(platformBadgeColor), colorGreen(platformBadgeColor), colorBlue(platformBadgeColor), 1.0F, -0.012F);
             } else {
-                drawRect(bufferSource, matrix, platformLeft, innerTop, platformWidth, innerHeight, platformBadgeColor);
+                drawRect(bufferSource, matrix, platformLeft, platformBadgeTop, platformWidth, innerHeight, platformBadgeColor);
             }
             drawCentered(
                     bufferSource,
                     matrix,
                     getPlatformShortLabel(blockEntity, targetPlatforms, arrival),
                     platformLeft + platformWidth / 2.0F,
-                    innerTop + 1.0F,
+                    platformBadgeTop + 1.0F,
                     platformWidth - 4.0F,
                     PidsPresetCatalog.TextOverflowMode.SCALE,
                     profile.showPlatformCircle ? contrastTextColor(platformBadgeColor) : profile.platformBadgeTextColor);
@@ -313,7 +319,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                 matrix,
                 rowText,
                 destinationLeft,
-                innerTop + 1.0F,
+                rowContentTop + 1.0F,
                 destinationWidth,
                 profile.textOverflowMode,
                 rowDisplay.renderingCustomMessage() ? profile.emphasisTextColor : profile.textColor);
@@ -323,19 +329,15 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         }
 
         String etaLabel = getEtaDisplay(blockEntity, profile, arrival, rowDisplay.text(), mixedCarLength);
-        if (pids1a) {
-            drawRightAlignedOverflow(
-                    bufferSource,
-                    matrix,
-                    etaLabel,
-                    right,
-                    innerTop + 1.0F,
-                    etaWidth,
-                    PidsPresetCatalog.TextOverflowMode.STRETCH,
-                    profile.textColor);
-        } else {
-            drawRightAligned(bufferSource, matrix, clampToWidth(etaLabel, (int) etaWidth), right, innerTop + 1.0F, profile.textColor);
-        }
+        drawRightAlignedOverflow(
+                bufferSource,
+                matrix,
+                etaLabel,
+                right,
+                rowContentTop + 1.0F,
+                etaWidth,
+                pids1a ? PidsPresetCatalog.TextOverflowMode.STRETCH : profile.textOverflowMode,
+                profile.textColor);
     }
 
     private String getHeaderLeft(T blockEntity, LongArrayList targetPlatforms, LayoutProfile profile) {
@@ -433,7 +435,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
             return rowText;
         }
         rowText = PidsCustomMessageFormatter.decorate(rowText, arrival, pids1a);
-        return parseCustomMessageVariables(blockEntity, rowText);
+        return parseCustomMessageVariables(blockEntity, rowText, arrival);
     }
 
     private static String[] splitDisplayValues(String value) {
@@ -618,7 +620,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
 
     private void drawText(MultiBufferSource bufferSource, Matrix4f matrix, String text, float x, float y, int color) {
         Component component = getFontStyledComponent(text);
-        font.drawInBatch(component.getVisualOrderText(), x, y, color, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+        font.drawInBatch(component.getVisualOrderText(), x, y, color, false, matrix, bufferSource, Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
     }
 
     private void drawOverflowText(
@@ -750,7 +752,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static String parseCustomMessageVariables(PIDSBlockEntity blockEntity, String text) {
+    private static String parseCustomMessageVariables(PIDSBlockEntity blockEntity, String text, ArrivalResponse arrival) {
         if (blockEntity.getLevel() == null || text.isEmpty()) {
             return text;
         }
@@ -766,12 +768,187 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                 blockEntity.getLevel().isRaining(),
                 blockEntity.getLevel().isThundering(),
                 blockEntity.getLevel().players().size(),
-                VehicleRuntimeBridge.getStates());
+                VehicleRuntimeBridge.getStates(),
+                arrival);
     }
 
     private static VehicleRuntimeBridge.VehicleRuntimeState findNearestVehicleState(PIDSBlockEntity blockEntity) {
         LongArrayList targetPlatforms = PidsPlatformResolver.resolvePlatformIds(blockEntity.getBlockPos(), blockEntity.getPlatformIds());
         return PidsVehicleSelector.selectNearestVehicle(targetPlatforms, VehicleRuntimeBridge.getStates());
+    }
+
+    private void logSuspiciousState(
+            T blockEntity,
+            LayoutProfile profile,
+            String[] customMessages,
+            boolean[] rowHidden,
+            LongArrayList targetPlatforms,
+            ObjectArrayList<ArrivalResponse> arrivals,
+            boolean mixedCarLength) {
+        VehicleRuntimeBridge.VehicleRuntimeState nearestVehicle =
+                PidsVehicleSelector.selectNearestVehicle(targetPlatforms, VehicleRuntimeBridge.getStates());
+        VehicleRuntimeBridge.VehicleRuntimeStop displayStop = nearestVehicle == null ? null : PidsDynamicTextResolver.selectDisplayStopForDebug(nearestVehicle);
+        List<String> reasons = new ArrayList<>();
+
+        if (targetPlatforms.isEmpty()) {
+            reasons.add("no_target_platforms");
+        }
+        if (!targetPlatforms.isEmpty() && arrivals.isEmpty()) {
+            reasons.add("no_arrivals");
+        }
+        if (!arrivals.isEmpty() && nearestVehicle == null) {
+            reasons.add("no_nearest_vehicle");
+        }
+        if (displayStop != null
+                && blankToNull(displayStop.stationName()) == null
+                && blankToNull(displayStop.destination()) == null
+                && blankToNull(displayStop.customDestination()) == null
+                && blankToNull(displayStop.destinationStationName()) == null) {
+            reasons.add("empty_display_stop");
+        }
+
+        List<String> rowSummaries = new ArrayList<>();
+        int visibleRowCount = isPids1a(profile) ? Math.min(Pids1aRuntimeLogic.MAX_ROWS, customMessages.length) : customMessages.length;
+        int arrivalIndex = 0;
+        for (int rowIndex = 0; rowIndex < visibleRowCount; rowIndex++) {
+            boolean hidden = profile.isPresetRowHidden(rowIndex) || (rowIndex < rowHidden.length && rowHidden[rowIndex]);
+            String customMessage = rowIndex < customMessages.length ? PidsCustomMessageSupport.normalize(customMessages[rowIndex]) : "";
+            ArrivalResponse arrival = hidden || arrivalIndex >= arrivals.size() ? null : arrivals.get(arrivalIndex);
+
+            if (arrival != null) {
+                RowDisplay rowDisplay = getRowDisplay(blockEntity, profile, arrival, customMessage);
+                String rowText = getRenderedRowText(blockEntity, rowDisplay.text(), rowDisplay.renderingCustomMessage(), arrival, isPids1a(profile));
+                String etaLabel = !rowDisplay.renderingCustomMessage() ? getEtaDisplay(blockEntity, profile, arrival, rowDisplay.text(), mixedCarLength) : "";
+                String routeNumber = nullToDash(arrival.getRouteNumber());
+                String arrivalDestination = nullToDash(arrival.getDestination());
+                String arrivalPlatform = nullToDash(arrival.getPlatformName());
+                rowSummaries.add(
+                        "row=" + rowIndex
+                                + ",hidden=" + hidden
+                                + ",route=" + routeNumber
+                                + ",arrivalDestination=" + arrivalDestination
+                                + ",platform=" + arrivalPlatform
+                                + ",custom=" + sanitizeForLog(customMessage)
+                                + ",display=" + sanitizeForLog(rowDisplay.text())
+                                + ",rowText=" + sanitizeForLog(rowText)
+                                + ",eta=" + sanitizeForLog(etaLabel));
+                if (blankToNull(rowText) == null) {
+                    reasons.add("blank_row_text_" + rowIndex);
+                }
+            }
+
+            if (consumesArrival(profile, hidden, customMessage, arrival)) {
+                arrivalIndex++;
+            }
+        }
+
+        if (reasons.isEmpty()) {
+            return;
+        }
+
+        String rateLimitKey = blockEntity.getBlockPos().toShortString() + "|" + profile.presetId() + "|" + String.join(",", reasons);
+        if (!JcmDebugLog.shouldLog(rateLimitKey, 2000L)) {
+            return;
+        }
+
+        JcmDebugLog.log("pids", buildSuspiciousStateLog(blockEntity, profile, targetPlatforms, arrivals, nearestVehicle, displayStop, reasons, rowSummaries));
+    }
+
+    private String buildSuspiciousStateLog(
+            T blockEntity,
+            LayoutProfile profile,
+            LongArrayList targetPlatforms,
+            ObjectArrayList<ArrivalResponse> arrivals,
+            VehicleRuntimeBridge.VehicleRuntimeState nearestVehicle,
+            VehicleRuntimeBridge.VehicleRuntimeStop displayStop,
+            List<String> reasons,
+            List<String> rowSummaries) {
+        StringJoiner joiner = new StringJoiner(" | ");
+        joiner.add("reasons=" + String.join(",", reasons));
+        joiner.add("pos=" + blockEntity.getBlockPos().toShortString());
+        joiner.add("type=" + blockEntity.getPIDSType());
+        joiner.add("preset=" + profile.presetId());
+        joiner.add("configuredPlatforms=" + describeConfiguredPlatforms(blockEntity));
+        joiner.add("targetPlatforms=" + summarizeLongs(targetPlatforms));
+        joiner.add("arrivals=" + summarizeArrivals(arrivals));
+        joiner.add("nearestVehicle=" + summarizeVehicle(nearestVehicle));
+        joiner.add("displayStop=" + summarizeStop(displayStop));
+        joiner.add("rows=" + String.join(" ; ", rowSummaries));
+        return joiner.toString();
+    }
+
+    private static String describeConfiguredPlatforms(PIDSBlockEntity blockEntity) {
+        LongArrayList configured = new LongArrayList();
+        blockEntity.getPlatformIds().forEach((long platformId) -> configured.add(platformId));
+        return summarizeLongs(configured);
+    }
+
+    private static String summarizeLongs(LongArrayList values) {
+        if (values == null || values.isEmpty()) {
+            return "[]";
+        }
+        StringJoiner joiner = new StringJoiner(",", "[", "]");
+        for (int i = 0; i < values.size(); i++) {
+            joiner.add(Long.toString(values.getLong(i)));
+        }
+        return joiner.toString();
+    }
+
+    private static String summarizeArrivals(ObjectArrayList<ArrivalResponse> arrivals) {
+        if (arrivals.isEmpty()) {
+            return "[]";
+        }
+        StringJoiner joiner = new StringJoiner(" ; ", "[", "]");
+        for (int i = 0; i < arrivals.size(); i++) {
+            ArrivalResponse arrival = arrivals.get(i);
+            joiner.add(
+                    "route=" + nullToDash(arrival.getRouteNumber())
+                            + ",destination=" + sanitizeForLog(arrival.getDestination())
+                            + ",platformId=" + arrival.getPlatformId()
+                            + ",platform=" + sanitizeForLog(arrival.getPlatformName())
+                            + ",cars=" + arrival.getCarCount()
+                            + ",terminating=" + arrival.getIsTerminating());
+        }
+        return joiner.toString();
+    }
+
+    private static String summarizeVehicle(VehicleRuntimeBridge.VehicleRuntimeState state) {
+        if (state == null) {
+            return "null";
+        }
+        return "vehicleId=" + state.vehicleId()
+                + ",routeId=" + state.thisRouteId()
+                + ",currentPlatformId=" + state.currentPlatformId()
+                + ",fullStopsReady=" + state.fullStopsReady()
+                + ",stopCount=" + state.stopCount()
+                + ",railProgress=" + state.railProgress();
+    }
+
+    private static String summarizeStop(VehicleRuntimeBridge.VehicleRuntimeStop stop) {
+        if (stop == null) {
+            return "null";
+        }
+        return "platformId=" + stop.platformId()
+                + ",station=" + sanitizeForLog(stop.stationName())
+                + ",destination=" + sanitizeForLog(stop.destination())
+                + ",customDestination=" + sanitizeForLog(stop.customDestination())
+                + ",destinationStation=" + sanitizeForLog(stop.destinationStationName())
+                + ",distance=" + stop.distance()
+                + ",routeSwitchover=" + stop.routeSwitchover();
+    }
+
+    private static String sanitizeForLog(String value) {
+        if (value == null) {
+            return "<null>";
+        }
+        if (value.isEmpty()) {
+            return "<empty>";
+        }
+        return value.replace('\n', ' ').replace('\r', ' ');
+    }
+
+    private static String nullToDash(String value) {
+        return value == null ? "<null>" : sanitizeForLog(value);
     }
 
     private record LayoutProfile(
@@ -805,6 +982,9 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
             boolean showWeatherIcon,
             boolean showPlatformCircle,
             float headerIconAlpha,
+            float headerContentYOffset,
+            float rowContentYOffset,
+            float platformBadgeYOffset,
             boolean nativeMvpScriptRenderer,
             PidsPresetCatalog.TextOverflowMode textOverflowMode,
             ResourceLocation font,
@@ -840,11 +1020,14 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                         30.0F,
                         0.0F,
                         0.0F,
-                        preset == null ? null : preset.thumbnail(),
+                        null,
                         0.92F,
                         preset != null && preset.showWeather(),
                         false,
                         1.0F,
+                        0.0F,
+                        0.0F,
+                        0.0F,
                         true,
                         preset == null ? PidsPresetCatalog.TextOverflowMode.STRETCH : preset.textOverflowMode(),
                         null,
@@ -875,7 +1058,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                         true,
                         0.0F,
                         4.0F,
-                        28.0F,
+                        36.0F,
                         0.0F,
                         0.0F,
                         preset == null ? null : preset.background(),
@@ -883,9 +1066,12 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                         preset != null && preset.showWeather(),
                         false,
                         1.0F,
+                        0.0F,
+                        0.0F,
+                        0.0F,
                         false,
                         preset == null ? PidsPresetCatalog.TextOverflowMode.STRETCH : preset.textOverflowMode(),
-                        preset == null ? DEFAULT_FONT : preset.font(),
+                        null,
                         presetId);
             }
 
@@ -905,22 +1091,25 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                         0x22FFFFFF,
                         true,
                         preset == null || preset.showClock(),
-                        true,
+                        false,
                         true,
                         true,
                         true,
                         false,
                         true,
-                        14.0F,
-                        6.0F,
+                        11.0F,
+                        3.0F,
                         28.0F,
-                        24.0F,
+                        0.0F,
                         16.0F,
                         preset == null ? null : preset.background(),
                         0.72F,
                         preset == null || preset.showWeather(),
                         true,
                         0.95F,
+                        -2.0F,
+                        -1.0F,
+                        -2.0F,
                         false,
                         preset == null ? PidsPresetCatalog.TextOverflowMode.STRETCH : preset.textOverflowMode(),
                         preset == null ? DEFAULT_FONT : preset.font(),
@@ -942,22 +1131,25 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                     0x22FFFFFF,
                     true,
                     preset == null || preset.showClock(),
-                    true,
+                    false,
                     preset == null || preset.topPadding(),
                     true,
                     preset == null || !preset.hidePlatform(),
                     false,
                     true,
-                    preset != null && !preset.topPadding() ? 10.0F : 14.0F,
-                    preset != null && !preset.topPadding() ? 4.0F : 6.0F,
+                    preset != null && !preset.topPadding() ? 9.0F : 11.0F,
+                    3.0F,
                     28.0F,
-                    24.0F,
+                    0.0F,
                     16.0F,
                     preset == null ? null : preset.background(),
                     0.72F,
                     preset == null || preset.showWeather(),
                     true,
                     0.95F,
+                    -2.0F,
+                    -1.0F,
+                    -2.0F,
                     false,
                     preset == null ? PidsPresetCatalog.TextOverflowMode.STRETCH : preset.textOverflowMode(),
                     preset == null ? DEFAULT_FONT : preset.font(),

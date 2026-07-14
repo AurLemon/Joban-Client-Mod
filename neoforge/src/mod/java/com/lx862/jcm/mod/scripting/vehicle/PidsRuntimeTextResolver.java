@@ -5,6 +5,7 @@ import com.lx862.jcm.mod.util.PidsPlatformResolver;
 import com.lx862.jcm.mod.util.PidsVehicleSelector;
 import java.util.Collection;
 import org.mtr.core.data.Position;
+import org.mtr.core.operation.ArrivalResponse;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongAVLTreeSet;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
 
@@ -21,6 +22,19 @@ public final class PidsRuntimeTextResolver {
             boolean thundering,
             int playerCount,
             Collection<VehicleRuntimeBridge.VehicleRuntimeState> runtimeStates) {
+        return resolve(text, anchorPosition, configuredPlatformIds, dayTime, raining, thundering, playerCount, runtimeStates, null);
+    }
+
+    public static String resolve(
+            String text,
+            Position anchorPosition,
+            LongAVLTreeSet configuredPlatformIds,
+            long dayTime,
+            boolean raining,
+            boolean thundering,
+            int playerCount,
+            Collection<VehicleRuntimeBridge.VehicleRuntimeState> runtimeStates,
+            ArrivalResponse arrival) {
         if (text.isEmpty()) {
             return text;
         }
@@ -43,6 +57,7 @@ public final class PidsRuntimeTextResolver {
                 timeGreetings,
                 weatherChinString,
                 playerCount,
-                nearestVehicle);
+                nearestVehicle,
+                arrival);
     }
 }

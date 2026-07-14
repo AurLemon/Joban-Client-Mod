@@ -30,8 +30,17 @@ final class ScriptingStopsBuilderSupport {
         Platform platform = routePlatformData.getPlatform();
         long platformId = platform.getId();
         long stationId = platform.area == null ? 0 : platform.area.getId();
-        String destination = route.getDestination(routePlatformIndex);
-        String customDestination = routePlatformData.getCustomDestination();
+        String customDestination = normalizeDestination(routePlatformData.getCustomDestination());
+        String destination = normalizeDestination(route.getDestination(routePlatformIndex));
+        if (destination.isEmpty()) {
+            destination = customDestination;
+        }
+        if (destination.isEmpty()) {
+            destination = normalizeDestination(platform.getStationName());
+        }
+        if (destination.isEmpty()) {
+            destination = normalizeDestination(platform.getName());
+        }
 
         return createStop(
                 destination,
@@ -40,5 +49,12 @@ final class ScriptingStopsBuilderSupport {
                 platformId,
                 distance,
                 turnbackPlatform);
+    }
+
+    private static String normalizeDestination(String destination) {
+        if (destination == null || Route.destinationIsReset(destination)) {
+            return "";
+        }
+        return destination;
     }
 }

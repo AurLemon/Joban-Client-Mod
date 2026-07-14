@@ -36,10 +36,11 @@ final class PidsEtaFormatter {
         }
 
         long etaMinutes = etaSeconds / 60L;
+        String minuteLabel = PidsTextLocaleSupport.useSimplifiedChinese() ? "分钟" : "分鐘";
         if (etaMillis <= 120_000L) {
-            return cjk ? etaMinutes + " 分鐘" : etaMinutes + " min";
+            return cjk ? etaMinutes + " " + minuteLabel : etaMinutes + " min";
         }
-        return cjk ? etaMinutes + " 分鐘" : etaMinutes + " mins";
+        return cjk ? etaMinutes + " " + minuteLabel : etaMinutes + " mins";
     }
 
     static String formatCarForDestination(String destinationDisplay, int carCount) {
