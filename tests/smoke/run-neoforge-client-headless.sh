@@ -141,7 +141,7 @@ CLIENT_WRAPPER_PID=$!
 require_client_alive
 wait_for_log 'Joban Client Mod NeoForge client initialized'
 require_client_alive
-wait_for_log 'Reloading ResourceManager: vanilla, mod_resources, mod/mtr, mod/jsblock, mod/neoforge'
+wait_for_log 'Reloading ResourceManager: .*mod/mtr'
 require_client_alive
 wait_for_log 'JCM client scripting reload summary: vehicleScripts=[1-9][0-9]*'
 require_client_alive

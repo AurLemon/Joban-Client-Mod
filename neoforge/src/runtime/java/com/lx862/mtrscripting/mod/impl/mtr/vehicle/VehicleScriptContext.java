@@ -33,6 +33,9 @@ public class VehicleScriptContext extends MTRScriptContext {
         var vehiclePositions = vehicleExtension.getSmoothedVehicleCarsAndPositions(0);
 
         for(int i : myCars) {
+            if (i < 0 || i >= vehiclePositions.size()) {
+                continue;
+            }
             scriptCallsHolder.carRenderManagers.put(i, new ScriptRenderManager());
             scriptCallsHolder.carSoundManagers.put(i, new ScriptSoundManager());
 
@@ -91,7 +94,7 @@ public class VehicleScriptContext extends MTRScriptContext {
 
     public @ValueNullable ScriptRenderManager getCarBogieRenderManager(int car, int bogieIndex) {
         List<ScriptRenderManager> bogieRenderManagers = scriptCallsHolder.carBogieRenderers.get(car);
-        return bogieRenderManagers == null ? null : bogieIndex >= bogieRenderManagers.size() ? null :  bogieRenderManagers.get(bogieIndex);
+        return bogieRenderManagers == null || bogieIndex < 0 || bogieIndex >= bogieRenderManagers.size() ? null : bogieRenderManagers.get(bogieIndex);
     }
 
     @ApiInternal

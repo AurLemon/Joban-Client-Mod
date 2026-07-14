@@ -8,14 +8,8 @@ import com.lx862.jcm.mod.scripting.vehicle.VehicleRuntimeBridge;
 import com.lx862.jcm.mod.util.PidsDynamicTextResolver;
 import com.lx862.jcm.mod.util.PidsPlatformResolver;
 import com.lx862.jcm.mod.util.PidsVehicleSelector;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -24,12 +18,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -87,12 +81,16 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
 
     @Override
     public void render(T blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (!blockEntity.isKeyBlock()) {
+            return;
+        }
+
         BlockState state = blockEntity.getBlockState();
         if (!(state.getBlock() instanceof JCMPIDSBlock)) {
             return;
         }
 
-        Direction facing = state.getValue(JCMPIDSBlock.FACING).getOpposite();
+        Direction facing = state.getValue(JCMPIDSBlock.FACING);
         LayoutProfile profile = LayoutProfile.of(blockEntity);
         activeFont = profile.font();
         String[] customMessages = blockEntity.getCustomMessages();
@@ -101,20 +99,46 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         ObjectArrayList<ArrivalResponse> arrivals = ArrivalsCacheClient.INSTANCE.requestArrivals(targetPlatforms);
         boolean mixedCarLength = hasMixedCarLengths(arrivals);
 
+        renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, false);
+        renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, true);
+    }
+
+    private void renderDisplayFace(
+            T blockEntity,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            Direction facing,
+            LayoutProfile profile,
+            String[] customMessages,
+            boolean[] rowHidden,
+            LongArrayList targetPlatforms,
+            ObjectArrayList<ArrivalResponse> arrivals,
+            boolean mixedCarLength,
+            boolean backFace) {
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.5D, 0.5D);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
-        poseStack.translate(xOffset, yOffset, zOffset);
+        poseStack.mulPose(Axis.YP.rotationDegrees(90.0F - facing.toYRot()));
+        PidsRenderCalibration.Transform calibration = PidsRenderCalibration.getEffectiveTransform(blockEntity.getPIDSType()).transform(backFace);
+        poseStack.translate(
+                getXOffset(blockEntity, backFace) + calibration.x(),
+                getYOffset(blockEntity, backFace) + calibration.y(),
+                getZOffset(blockEntity, backFace) + calibration.z());
+        float xTiltDegrees = getXTiltDegrees(blockEntity, backFace) + calibration.tilt();
         if (xTiltDegrees != 0.0F) {
             poseStack.mulPose(Axis.XP.rotationDegrees(xTiltDegrees));
         }
         poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
         poseStack.scale(scale, scale, scale);
         applyAdditionalTransforms(blockEntity, poseStack);
+        if (backFace) {
+            // Reverse the local x axis so text is readable from the rear.
+            poseStack.translate(displayWidth, 0.0F, 0.0F);
+            poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+        }
 
         Matrix4f matrix = poseStack.last().pose();
         drawPanel(bufferSource, matrix, profile);
-        drawBackgroundTexture(matrix, profile);
+        drawBackgroundTexture(bufferSource, matrix, profile);
 
         if (profile.showHeader) {
             drawHeader(bufferSource, matrix, blockEntity, targetPlatforms, profile);
@@ -145,13 +169,29 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
     protected void applyAdditionalTransforms(T blockEntity, PoseStack poseStack) {
     }
 
+    protected float getXOffset(T blockEntity, boolean backFace) {
+        return xOffset;
+    }
+
+    protected float getYOffset(T blockEntity, boolean backFace) {
+        return yOffset;
+    }
+
+    protected float getZOffset(T blockEntity, boolean backFace) {
+        return backFace ? -zOffset : zOffset;
+    }
+
+    protected float getXTiltDegrees(T blockEntity, boolean backFace) {
+        return xTiltDegrees;
+    }
+
     private void drawHeader(MultiBufferSource bufferSource, Matrix4f matrix, T blockEntity, LongArrayList targetPlatforms, LayoutProfile profile) {
         drawRect(bufferSource, matrix, 1.0F, 1.0F, displayWidth - 2.0F, profile.headerHeight, profile.headerBackgroundColor);
 
         if (profile.showWeatherIcon && blockEntity.getLevel() != null) {
             ResourceLocation weatherTexture = getWeatherTexture(blockEntity);
             if (weatherTexture != null) {
-                drawTexturedQuad(matrix, weatherTexture, 3.0F, 3.0F, 8.0F, 8.0F, 1.0F, 1.0F, 1.0F, profile.headerIconAlpha, -0.012F);
+                drawTexturedQuad(bufferSource, matrix, weatherTexture, 3.0F, 3.0F, 8.0F, 8.0F, 1.0F, 1.0F, 1.0F, profile.headerIconAlpha, -0.012F);
             }
         }
 
@@ -251,7 +291,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         if (profile.showPlatformColumn && renderArrivalDetails) {
             int platformBadgeColor = normalizeColor(arrival.getRouteColor(), profile.platformBadgeColor);
             if (profile.showPlatformCircle) {
-                drawTexturedQuad(matrix, PLATFORM_CIRCLE_TEXTURE, platformLeft, innerTop, platformWidth, innerHeight, colorRed(platformBadgeColor), colorGreen(platformBadgeColor), colorBlue(platformBadgeColor), 1.0F, -0.012F);
+                drawTexturedQuad(bufferSource, matrix, PLATFORM_CIRCLE_TEXTURE, platformLeft, innerTop, platformWidth, innerHeight, colorRed(platformBadgeColor), colorGreen(platformBadgeColor), colorBlue(platformBadgeColor), 1.0F, -0.012F);
             } else {
                 drawRect(bufferSource, matrix, platformLeft, innerTop, platformWidth, innerHeight, platformBadgeColor);
             }
@@ -482,38 +522,40 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         drawRect(bufferSource, matrix, displayWidth - 1.0F, 0.0F, 1.0F, displayHeight, profile.borderColor);
     }
 
-    private void drawBackgroundTexture(Matrix4f matrix, LayoutProfile profile) {
+    private void drawBackgroundTexture(MultiBufferSource bufferSource, Matrix4f matrix, LayoutProfile profile) {
         if (profile.backgroundTexture == null) {
             return;
         }
-
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.setShaderTexture(0, profile.backgroundTexture);
-        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        bufferBuilder.addVertex(matrix, 0.0F, displayHeight, -0.01F).setUv(0.0F, 1.0F).setColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
-        bufferBuilder.addVertex(matrix, displayWidth, displayHeight, -0.01F).setUv(1.0F, 1.0F).setColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
-        bufferBuilder.addVertex(matrix, displayWidth, 0.0F, -0.01F).setUv(1.0F, 0.0F).setColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
-        bufferBuilder.addVertex(matrix, 0.0F, 0.0F, -0.01F).setUv(0.0F, 0.0F).setColor(1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha);
-        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        drawTexturedQuad(bufferSource, matrix, profile.backgroundTexture, 0.0F, 0.0F, displayWidth, displayHeight, 1.0F, 1.0F, 1.0F, profile.backgroundTextureAlpha, -0.01F);
     }
 
-    private void drawTexturedQuad(Matrix4f matrix, ResourceLocation texture, float x, float y, float width, float height, float red, float green, float blue, float alpha, float z) {
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.setShaderTexture(0, texture);
-        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        bufferBuilder.addVertex(matrix, x, y + height, z).setUv(0.0F, 1.0F).setColor(red, green, blue, alpha);
-        bufferBuilder.addVertex(matrix, x + width, y + height, z).setUv(1.0F, 1.0F).setColor(red, green, blue, alpha);
-        bufferBuilder.addVertex(matrix, x + width, y, z).setUv(1.0F, 0.0F).setColor(red, green, blue, alpha);
-        bufferBuilder.addVertex(matrix, x, y, z).setUv(0.0F, 0.0F).setColor(red, green, blue, alpha);
-        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
-        RenderSystem.disableBlend();
+    private static void drawTexturedQuad(
+            MultiBufferSource bufferSource,
+            Matrix4f matrix,
+            ResourceLocation texture,
+            float x,
+            float y,
+            float width,
+            float height,
+            float red,
+            float green,
+            float blue,
+            float alpha,
+            float z) {
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucent(texture));
+        addTexturedVertex(consumer, matrix, x, y + height, z, 0.0F, 1.0F, red, green, blue, alpha);
+        addTexturedVertex(consumer, matrix, x + width, y + height, z, 1.0F, 1.0F, red, green, blue, alpha);
+        addTexturedVertex(consumer, matrix, x + width, y, z, 1.0F, 0.0F, red, green, blue, alpha);
+        addTexturedVertex(consumer, matrix, x, y, z, 0.0F, 0.0F, red, green, blue, alpha);
+    }
+
+    private static void addTexturedVertex(VertexConsumer consumer, Matrix4f matrix, float x, float y, float z, float u, float v, float red, float green, float blue, float alpha) {
+        consumer.addVertex(matrix, x, y, z)
+                .setColor(red, green, blue, alpha)
+                .setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0.0F, 0.0F, 1.0F);
     }
 
     private static ResourceLocation getWeatherTexture(PIDSBlockEntity blockEntity) {
@@ -576,7 +618,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
 
     private void drawText(MultiBufferSource bufferSource, Matrix4f matrix, String text, float x, float y, int color) {
         Component component = getFontStyledComponent(text);
-        font.drawInBatch(component.getVisualOrderText(), x, y, color, false, matrix, bufferSource, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
+        font.drawInBatch(component.getVisualOrderText(), x, y, color, false, matrix, bufferSource, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
     }
 
     private void drawOverflowText(
@@ -610,7 +652,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
     }
 
     private void drawRect(MultiBufferSource bufferSource, Matrix4f matrix, float x, float y, float width, float height, int color) {
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.guiOverlay());
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.debugQuads());
         consumer.addVertex(matrix, x, y, 0.0F).setColor((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, (color >> 24) & 0xFF);
         consumer.addVertex(matrix, x, y + height, 0.0F).setColor((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, (color >> 24) & 0xFF);
         consumer.addVertex(matrix, x + width, y + height, 0.0F).setColor((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, (color >> 24) & 0xFF);

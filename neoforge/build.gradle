@@ -9,7 +9,9 @@ def mtrVersion = rootProject.properties["mtr_version_${supportedMinecraftVersion
 
 def neoForgeSourceSet = (rootProject.findProperty("neoforge_source_set") ?: "mod").toString()
 def compatibilityOnlySourceSet = neoForgeSourceSet == "compat"
-def jsblockCommonMixins = compatibilityOnlySourceSet ? "" : '"compat.BlockStateParserMixin", "compat.MappedRegistryMixin", "modded.mtr.BlockEyecandyMixin", "modded.mtr.BlockPIDSPoleMixin", "modded.mtr.LegacyVehicleResourceSchemaMixin", "modded.mtr.MTRMainAccessor", "modded.mtr.TicketSystemMixin", "modded.tsc.MainAccessorMixin"'
+def visualSmokeWorld = rootProject.findProperty("jcm_visual_world")
+def localKaleidoConfigJar = rootProject.file(".cache/maven/folk/sisby/kaleido-config/${rootProject.properties.kaleido_version}/kaleido-config-${rootProject.properties.kaleido_version}.jar")
+def jsblockCommonMixins = compatibilityOnlySourceSet ? "" : '"compat.BlockStateParserMixin", "modded.mtr.BlockEyecandyMixin", "modded.mtr.BlockPIDSPoleMixin", "modded.mtr.LegacyVehicleResourceSchemaMixin", "modded.mtr.MTRMainAccessor", "modded.mtr.TicketSystemMixin", "modded.mtr.VehicleSchemaAccessor", "modded.tsc.MainAccessorMixin"'
 def jsblockClientMixins = compatibilityOnlySourceSet
         ? ""
         : '"modded.mtr.BuiltVehicleModelHolderMixin", "modded.mtr.MainRendererMixin", "modded.mtr.ModelPropertiesPartMixin", "modded.mtr.RenderEyeCandyMixin", "modded.mtr.RenderVehiclesMixin", "modded.mtrpatch.CustomResourceToolsMixin", "modded.mtrpatch.VehicleModelMixin", "modded.mtrpatch.VehicleSelectorScreenMixin"'
@@ -49,6 +51,10 @@ neoForge {
     runs {
         client {
             client()
+            if (visualSmokeWorld != null) {
+                programArgument "--quickPlaySingleplayer"
+                programArgument visualSmokeWorld.toString()
+            }
         }
 
         server {
@@ -84,7 +90,11 @@ dependencies {
 
     if (isSupportedMinecraftVersion) {
         implementation "maven.modrinth:minecraft-transit-railway:NEOFORGE-${mtrVersion}+${supportedMinecraftVersion}"
-        additionalRuntimeClasspath "folk.sisby:kaleido-config:${rootProject.properties.kaleido_version}"
+        if (localKaleidoConfigJar.exists()) {
+            additionalRuntimeClasspath files(localKaleidoConfigJar)
+        } else {
+            additionalRuntimeClasspath "folk.sisby:kaleido-config:${rootProject.properties.kaleido_version}"
+        }
     }
 }
 
@@ -115,6 +125,7 @@ tasks.register("generateMinimalMtrWorld", JavaExec) {
 
 tasks.register("moveBuild") {
     onlyIf { isSupportedMinecraftVersion }
+    dependsOn tasks.named("renderCalibrationJar")
     doLast {
         delete fileTree("../build").matching {
             include "**/*neoforge*"
@@ -123,12 +134,38 @@ tasks.register("moveBuild") {
             from "build/libs/JCM-neoforge-${version}.jar"
             into "../build"
         }
+        copy {
+            from "build/libs/JCM-neoforge-${version}-render-calibration.jar"
+            into "../build"
+        }
     }
+}
+
+def renderCalibrationFlagDir = layout.buildDirectory.dir("generated/renderCalibrationFlag")
+
+tasks.register("renderCalibrationJar", Jar) {
+    onlyIf { isSupportedMinecraftVersion }
+    dependsOn tasks.named("jar")
+    archiveBaseName = "JCM-neoforge"
+    archiveVersion = "${version}"
+    archiveClassifier = "render-calibration"
+
+    from(zipTree(tasks.named("jar").flatMap { it.archiveFile }))
+
+    doFirst {
+        def targetDir = renderCalibrationFlagDir.get().asFile
+        def flagFile = new File(targetDir, "assets/jsblock/render_calibration_enabled.flag")
+        flagFile.parentFile.mkdirs()
+        flagFile.text = "enabled\n"
+    }
+
+    from(renderCalibrationFlagDir)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 tasks.named("build").configure {
     if (isSupportedMinecraftVersion) {
-        finalizedBy tasks.moveBuild
+        finalizedBy tasks.renderCalibrationJar, tasks.moveBuild
     }
 }
 

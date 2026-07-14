@@ -1,0 +1,1 @@
+scoreboard objectives add jsblock_visual_smoke dummy

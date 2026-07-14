@@ -25,6 +25,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
@@ -42,6 +45,65 @@ public final class UtilityBlockGameTests {
     private static final BlockPos WALL_PLAYER_POS = new BlockPos(5, 1, 4);
 
     private UtilityBlockGameTests() {
+    }
+
+    @GameTest(templateNamespace = Constants.MOD_ID, template = "empty_9x5x9")
+    public static void lightBlocksExposeExpectedLightEmission(GameTestHelper helper) {
+        helper.setBlock(FLOOR_BLOCK_POS, JCMBlocks.LIGHT_BLOCK.get().defaultBlockState());
+        if (helper.getBlockState(FLOOR_BLOCK_POS).getLightEmission() != 15) {
+            helper.fail("Expected light block to emit level 15", FLOOR_BLOCK_POS);
+        }
+
+        BlockPos spotLampPos = FLOOR_BLOCK_POS.east();
+        helper.setBlock(spotLampPos, JCMBlocks.SPOT_LAMP.get().defaultBlockState());
+        if (helper.getBlockState(spotLampPos).getLightEmission() != 15) {
+            helper.fail("Expected spot lamp to emit level 15", spotLampPos);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = Constants.MOD_ID, template = "empty_9x5x9")
+    public static void stairsKeepLegacyFacingConvention(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        GameTestSequence sequence = helper.startSequence();
+
+        sequence.thenExecute(() -> {
+            helper.setBlock(FLOOR_POS, Blocks.STONE);
+            placeFloorBlockItem(helper, player, new ItemStack(JCMBlocks.MTR_STAIRS.get()));
+        });
+        sequence.thenIdle(1);
+        sequence.thenExecute(() -> {
+            BlockState state = helper.getBlockState(FLOOR_BLOCK_POS);
+            if (state.getValue(BlockStateProperties.HORIZONTAL_FACING) != Direction.SOUTH
+                    || state.getValue(BlockStateProperties.STAIRS_SHAPE) != net.minecraft.world.level.block.state.properties.StairsShape.STRAIGHT
+                    || state.getValue(BlockStateProperties.HALF) != net.minecraft.world.level.block.state.properties.Half.BOTTOM) {
+                helper.fail("Expected MTR stairs to preserve the legacy facing and lower-half placement", FLOOR_BLOCK_POS);
+            }
+            player.discard();
+        });
+        sequence.thenSucceed();
+    }
+
+    @GameTest(templateNamespace = Constants.MOD_ID, template = "empty_9x5x9")
+    public static void waterMachinePlacementCreatesBothHalves(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        GameTestSequence sequence = helper.startSequence();
+
+        sequence.thenExecute(() -> {
+            helper.setBlock(FLOOR_POS, Blocks.STONE);
+            placeFloorBlockItem(helper, player, new ItemStack(JCMBlocks.WATER_MACHINE.get()));
+        });
+        sequence.thenIdle(1);
+        sequence.thenExecute(() -> {
+            helper.assertBlockPresent(JCMBlocks.WATER_MACHINE.get(), FLOOR_BLOCK_POS);
+            helper.assertBlockPresent(JCMBlocks.WATER_MACHINE.get(), FLOOR_BLOCK_POS.above());
+            if (helper.getBlockState(FLOOR_BLOCK_POS).getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) != DoubleBlockHalf.LOWER
+                    || helper.getBlockState(FLOOR_BLOCK_POS.above()).getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) != DoubleBlockHalf.UPPER) {
+                helper.fail("Expected water machine lower and upper halves", FLOOR_BLOCK_POS);
+            }
+            player.discard();
+        });
+        sequence.thenSucceed();
     }
 
     @GameTest(templateNamespace = Constants.MOD_ID, template = "empty_9x5x9")

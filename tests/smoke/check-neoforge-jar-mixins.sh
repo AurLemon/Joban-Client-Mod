@@ -12,7 +12,6 @@ fi
 
 mapfile -t required_mixins <<'MIXINS'
 compat.BlockStateParserMixin
-compat.MappedRegistryMixin
 modded.mtr.BlockEyecandyMixin
 modded.mtr.BlockPIDSPoleMixin
 modded.mtr.LegacyVehicleResourceSchemaMixin
@@ -50,7 +49,6 @@ fi
 
 mapfile -t required_classes <<'CLASSES'
 com/lx862/jcm/mixin/compat/BlockStateParserMixin.class
-com/lx862/jcm/mixin/compat/MappedRegistryMixin.class
 com/lx862/jcm/mixin/modded/mtr/BlockPIDSPoleMixin.class
 com/lx862/jcm/mod/util/LegacyBlockIdMigration.class
 CLASSES

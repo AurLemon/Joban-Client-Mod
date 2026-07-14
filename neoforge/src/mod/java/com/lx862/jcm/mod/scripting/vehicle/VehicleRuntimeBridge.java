@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.client.Minecraft;
 import org.mtr.client.MinecraftClientData;
 import org.mtr.client.VehicleRidingMovement;
 import org.mtr.core.data.PathData;
@@ -32,10 +33,15 @@ public final class VehicleRuntimeBridge {
     public static void tick() {
         VehicleDataCache.tick();
 
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null || minecraft.getConnection() == null) {
+            return;
+        }
+
         MinecraftClientData clientData = MinecraftClientData.getInstance();
         Set<Long> activeVehicleIds = new LinkedHashSet<>();
 
-        for (VehicleExtension vehicle : clientData.vehicles) {
+        for (VehicleExtension vehicle : List.copyOf(clientData.vehicles)) {
             activeVehicleIds.add(vehicle.getId());
             VehicleDataCache.FullStopsData stopsData = VehicleDataCache.getOrRequestFullStopsData(vehicle);
             runtimeStates.put(vehicle.getId(), VehicleRuntimeState.from(vehicle, stopsData));

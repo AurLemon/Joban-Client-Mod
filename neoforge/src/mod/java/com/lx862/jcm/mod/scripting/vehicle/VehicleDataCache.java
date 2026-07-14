@@ -20,6 +20,7 @@ import org.mtr.core.data.SimplifiedRoute;
 import org.mtr.core.data.SimplifiedRoutePlatform;
 import org.mtr.core.data.Station;
 import org.mtr.data.VehicleExtension;
+import net.minecraft.client.Minecraft;
 
 public final class VehicleDataCache {
     public static final MTRDatasetHolder mtrData = VehicleMtrDataRegistry.mtrData;
@@ -75,6 +76,11 @@ public final class VehicleDataCache {
     public static void tick() {
         clientTickCounter++;
         boolean needRegenerateCache = false;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null || minecraft.getConnection() == null) {
+            return;
+        }
+
         MinecraftClientData clientData = MinecraftClientData.getInstance();
 
         for (int i = 0; i < mtrData.stations.size(); i++) {

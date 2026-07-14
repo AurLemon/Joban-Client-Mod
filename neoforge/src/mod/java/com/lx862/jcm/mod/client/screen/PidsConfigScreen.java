@@ -1,5 +1,6 @@
 package com.lx862.jcm.mod.client.screen;
 
+import com.lx862.jcm.mod.client.render.PidsRenderCalibrationFeature;
 import com.lx862.jcm.mod.networking.NeoForgeNetworking;
 import com.lx862.jcm.mod.networking.payload.PidsSavePayload;
 import com.lx862.jcm.mod.util.PidsPresetResolver;
@@ -21,6 +22,7 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongIterator;
 public class PidsConfigScreen extends Screen {
     private static final int PREVIEW_WIDTH = 96;
     private static final int PREVIEW_HEIGHT = 36;
+    private static final int LABEL_COLOR = 0xA0A0A0;
 
     private final BlockPos blockPos;
     private final String pidsType;
@@ -121,11 +123,17 @@ public class PidsConfigScreen extends Screen {
         hidePlatformNumberCheckbox = addRenderableWidget(Checkbox.builder(
                         Component.translatable("gui.jsblock.pids.listview.title.hide_platform_number"),
                         font)
-                .pos(centerX - 100, rowsTop + customMessages.length * 24 + 8)
+                .pos(centerX - 100, rowsTop + customMessages.length * 24 + 12)
                 .selected(initialHidePlatformNumber)
                 .build());
 
-        int buttonsTop = rowsTop + customMessages.length * 24 + 38;
+        int buttonsTop = rowsTop + customMessages.length * 24 + (PidsRenderCalibrationFeature.isEnabled() ? 64 : 38);
+        if (PidsRenderCalibrationFeature.isEnabled()) {
+            addRenderableWidget(Button.builder(Component.literal("Render Calibration"), button -> openRenderCalibration())
+                    .pos(centerX - 100, rowsTop + customMessages.length * 24 + 36)
+                    .size(200, 20)
+                    .build());
+        }
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
                 .pos(centerX - 100, buttonsTop)
                 .size(96, 20)
@@ -149,18 +157,18 @@ public class PidsConfigScreen extends Screen {
         int top = getTop();
         int left = centerX - 100;
         guiGraphics.drawCenteredString(font, title, centerX, top - 18, 0xFFFFFF);
-        guiGraphics.drawString(font, Component.literal("Preset ID"), left, top - 10, 0xA0A0A0, false);
+        guiGraphics.drawString(font, Component.literal("Preset ID"), left, top - 10, LABEL_COLOR, false);
         guiGraphics.drawString(font, Component.literal("Preset: " + PidsPresetCatalog.describePreset(presetIdBox.getValue().trim())), left, top + 24, 0x7FBF7F, false);
         renderPresetStatus(guiGraphics, left, top + 36);
         drawPresetPreview(guiGraphics, left + 104, top + 24, PREVIEW_WIDTH, PREVIEW_HEIGHT);
-        guiGraphics.drawString(font, Component.literal("Platform IDs (comma separated)"), left, top + 46 + 24, 0xA0A0A0, false);
+        guiGraphics.drawString(font, Component.literal("Platform IDs (comma separated)"), left, top + 44, LABEL_COLOR, false);
         guiGraphics.drawString(font, Component.literal(getNearbyPlatformHint()), left, top + 106, 0x7FBF7F, false);
 
         renderProjectorLabels(guiGraphics, left, top + 108);
 
         int rowsTop = getRowsTop(top);
         for (int i = 0; i < messageBoxes.size(); i++) {
-            guiGraphics.drawString(font, Component.literal("Row " + (i + 1)), left, rowsTop + i * 24 - 10, 0xA0A0A0, false);
+            guiGraphics.drawString(font, Component.literal("Row " + (i + 1)), left, rowsTop + i * 24 - 12, LABEL_COLOR, false);
         }
     }
 
@@ -301,6 +309,10 @@ public class PidsConfigScreen extends Screen {
         minecraft.setScreen(new PidsPresetSelectScreen(blockPos, pidsType, presetIdBox.getValue().trim(), this));
     }
 
+    private void openRenderCalibration() {
+        minecraft.setScreen(new PidsRenderCalibrationScreen(pidsType, this));
+    }
+
     private String getNearbyPlatformHint() {
         LongAVLTreeSet nearbyPlatforms = PidsPlatformResolver.findNearbyPlatforms(blockPos);
         if (nearbyPlatforms.isEmpty()) {
@@ -338,7 +350,8 @@ public class PidsConfigScreen extends Screen {
 
     private int getTop() {
         int projectorHeight = hasProjectorControls() ? 72 : 0;
-        return Math.max(24, height / 2 - 100 - customMessages.length * 12 - projectorHeight / 2);
+        int calibrationHeight = PidsRenderCalibrationFeature.isEnabled() ? 14 : 0;
+        return Math.max(24, height / 2 - 100 - customMessages.length * 12 - projectorHeight / 2 - calibrationHeight);
     }
 
     private int getRowsTop(int top) {

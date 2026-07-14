@@ -4,6 +4,7 @@ import net.minecraft.client.gui.screens.Screen;
 import org.mtr.client.CustomResourceLoader;
 import org.mtr.core.data.Siding;
 import org.mtr.core.data.VehicleCar;
+import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.resource.VehicleResource;
@@ -37,7 +38,7 @@ public abstract class VehicleSelectorScreenMixin {
     }
 
     @Inject(method = "lambda$updateListWidgets$13", at = @At("HEAD"), cancellable = true)
-    private void jsblock$autofillVehicleFormation(Object ignoredIndexList, VehicleResource clickedVehicle, CallbackInfo ci) {
+    private void jsblock$autofillVehicleFormation(IntArrayList ignoredIndexList, VehicleResource clickedVehicle, CallbackInfo ci) {
         if (!Screen.hasShiftDown()) {
             return;
         }

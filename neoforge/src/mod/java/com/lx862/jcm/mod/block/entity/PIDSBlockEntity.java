@@ -95,5 +95,23 @@ public abstract class PIDSBlockEntity extends BlockEntity {
 
     public abstract int getRowAmount();
 
-    public abstract boolean isKeyBlock();
+    /**
+     * The two halves intentionally use opposite facings. North/east is the
+     * canonical half used by the original renderer as its display origin.
+     */
+    public boolean isKeyBlock() {
+        if (level == null) {
+            return true;
+        }
+
+        BlockState state = getBlockState();
+        if (!state.hasProperty(com.lx862.jcm.mod.block.JCMPIDSBlock.FACING)) {
+            return true;
+        }
+        return switch (state.getValue(com.lx862.jcm.mod.block.JCMPIDSBlock.FACING)) {
+            case NORTH, EAST -> true;
+            case SOUTH, WEST -> false;
+            default -> true;
+        };
+    }
 }

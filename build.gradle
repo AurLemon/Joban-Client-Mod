@@ -23,6 +23,8 @@ configure(subprojects.findAll {it.name != 'rhino'}) {
 	apply plugin: "java"
 	apply plugin: 'com.gradleup.shadow'
 
+	def localKaleidoConfigJar = rootProject.file(".cache/maven/folk/sisby/kaleido-config/${rootProject.properties.kaleido_version}/kaleido-config-${rootProject.properties.kaleido_version}.jar")
+
 	group project.maven_group
 	version "${rootProject.properties.mod_version}+${rootProject.properties.minecraft_version}"
 
@@ -38,14 +40,33 @@ configure(subprojects.findAll {it.name != 'rhino'}) {
 	dependencies {
 		implementation 'com.google.code.findbugs:jsr305:+'
 		shadowImplementation project(":rhino")
-		implementation "folk.sisby:kaleido-config:${rootProject.properties.kaleido_version}"
+		if (localKaleidoConfigJar.exists()) {
+			implementation files(localKaleidoConfigJar)
+		} else {
+			implementation "folk.sisby:kaleido-config:${rootProject.properties.kaleido_version}"
+		}
 	}
 
 	repositories {
 		mavenCentral()
 		maven { url "https://jitpack.io" }
-		maven { url 'https://repo.sleeping.town/' }
 		maven { url 'https://maven.neoforged.net/releases/' }
+		exclusiveContent {
+			forRepository {
+				maven { url = uri("${rootProject.projectDir}/.cache/maven") }
+			}
+			filter {
+				includeGroup "folk.sisby"
+			}
+		}
+		exclusiveContent {
+			forRepository {
+				maven { url 'https://repo.sleeping.town/' }
+			}
+			filter {
+				includeGroup "folk.sisby"
+			}
+		}
 	}
 
 	shadowJar {

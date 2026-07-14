@@ -1,9 +1,7 @@
 package com.lx862.jcm.mod.block.entity;
 
-import com.lx862.jcm.mod.block.JCMPIDSBlock;
 import com.lx862.jcm.mod.registry.JCMBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class LCDPIDSBlockEntity extends PIDSBlockEntity {
@@ -28,7 +26,6 @@ public class LCDPIDSBlockEntity extends PIDSBlockEntity {
 
     @Override
     public boolean isKeyBlock() {
-        Direction direction = getBlockState().getValue(JCMPIDSBlock.FACING);
-        return direction == Direction.NORTH || direction == Direction.EAST;
+        return super.isKeyBlock();
     }
 }

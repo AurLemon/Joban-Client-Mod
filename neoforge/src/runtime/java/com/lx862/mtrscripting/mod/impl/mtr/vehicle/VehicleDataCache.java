@@ -9,6 +9,7 @@ import org.mtr.core.data.*;
 import org.mtr.client.MinecraftClientData;
 import org.mtr.data.VehicleExtension;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -182,9 +183,16 @@ public class VehicleDataCache {
 
     public static void tick() {
         boolean needRegenerateCache = false;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null || minecraft.getConnection() == null) {
+            return;
+        }
+
+        MinecraftClientData clientData = MinecraftClientData.getInstance();
+
         for(int i = 0; i < mtrData.stations.size(); i++) {
             Station data = mtrData.stations.get(i);
-            Station mtrData = MinecraftClientData.getInstance().stationIdMap.get(data.getId());
+            Station mtrData = clientData.stationIdMap.get(data.getId());
             if(mtrData != null && !mtrData.equals(data)) {
                 VehicleDataCache.mtrData.stations.set(i, mtrData);
                 needRegenerateCache = true;
@@ -192,7 +200,7 @@ public class VehicleDataCache {
         }
         for(int i = 0; i < mtrData.routes.size(); i++) {
             SimplifiedRoute data = mtrData.routes.get(i);
-            SimplifiedRoute mtrData = MinecraftClientData.getInstance().simplifiedRouteIdMap.get(data.getId());
+            SimplifiedRoute mtrData = clientData.simplifiedRouteIdMap.get(data.getId());
             if(mtrData != null && !mtrData.equals(data)) {
                 VehicleDataCache.mtrData.routes.set(i, mtrData);
                 needRegenerateCache = true;
@@ -200,7 +208,7 @@ public class VehicleDataCache {
         }
         for(int i = 0; i < mtrData.platforms.size(); i++) {
             Platform data = mtrData.platforms.get(i);
-            Platform mtrData = MinecraftClientData.getInstance().platformIdMap.get(data.getId());
+            Platform mtrData = clientData.platformIdMap.get(data.getId());
             if(mtrData != null && !mtrData.equals(data)) {
                 VehicleDataCache.mtrData.platforms.set(i, mtrData);
                 needRegenerateCache = true;
@@ -208,7 +216,7 @@ public class VehicleDataCache {
         }
         for(int i = 0; i < mtrData.sidings.size(); i++) {
             Siding data = mtrData.sidings.get(i);
-            Siding mtrData = MinecraftClientData.getInstance().sidingIdMap.get(data.getId());
+            Siding mtrData = clientData.sidingIdMap.get(data.getId());
             if(mtrData != null && !mtrData.equals(data)) {
                 VehicleDataCache.mtrData.sidings.set(i, mtrData);
                 needRegenerateCache = true;

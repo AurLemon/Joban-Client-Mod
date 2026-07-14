@@ -23,6 +23,7 @@ import com.lx862.jcm.mod.block.RVPIDSSIL1Block;
 import com.lx862.jcm.mod.block.RVPIDSSIL2Block;
 import com.lx862.jcm.mod.block.RVEnquiryMachineBlock;
 import com.lx862.jcm.mod.block.SoundLooperBlock;
+import com.lx862.jcm.mod.block.SpotLampBlock;
 import com.lx862.jcm.mod.block.StationNameStandingBlock;
 import com.lx862.jcm.mod.block.SubsidyMachineBlock;
 import com.lx862.jcm.mod.Constants;
@@ -36,9 +37,14 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
@@ -51,6 +57,8 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -129,7 +137,7 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> SIGNAL_LIGHT_RED_2 = registerSignalLightBlock("signal_light_red_2", 4.0F);
     public static final DeferredBlock<Block> SIL_EMG_STOP_BUTTON = registerFacingThirdBlock("sil_emg_stop_button", 4.0F);
     public static final DeferredBlock<Block> SOUND_LOOPER = registerSoundLooperBlock("sound_looper", 2.0F);
-    public static final DeferredBlock<Block> SPOT_LAMP = registerCeilingBlock("spot_lamp", 3.0F);
+    public static final DeferredBlock<Block> SPOT_LAMP = register("spot_lamp", () -> new SpotLampBlock(baseProperties(3.0F)));
     public static final DeferredBlock<Block> STATION_CEILING_WRL = registerFacingLeftBlock("station_ceiling_wrl", 4.0F);
     public static final DeferredBlock<Block> STATION_CEILING_WRL_POLE = registerFacingLeftSlabBlock("station_ceiling_wrl_pole", 4.0F);
     public static final DeferredBlock<Block> STATION_CEILING_WRL_SINGLE = registerFacingBlock("station_ceiling_wrl_single", 4.0F);
@@ -415,7 +423,48 @@ public final class JCMBlocks {
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return super.getStateForPlacement(context).setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER);
+            BlockState state = super.getStateForPlacement(context);
+            if (state == null || !context.getLevel().getBlockState(context.getClickedPos().above()).canBeReplaced(context)) {
+                return null;
+            }
+            return state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER);
+        }
+
+        @Override
+        public void setPlacedBy(Level level, net.minecraft.core.BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+            if (!level.isClientSide()) {
+                level.setBlock(pos.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+            }
+        }
+
+        @Override
+        public BlockState playerWillDestroy(Level level, net.minecraft.core.BlockPos pos, BlockState state, Player player) {
+            if (!level.isClientSide()) {
+                net.minecraft.core.BlockPos otherPos = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
+                        ? pos.above()
+                        : pos.below();
+                if (level.getBlockState(otherPos).is(this)) {
+                    level.destroyBlock(otherPos, false);
+                }
+            }
+            return super.playerWillDestroy(level, pos, state, player);
+        }
+
+        @Override
+        protected BlockState updateShape(
+                BlockState state,
+                net.minecraft.core.Direction direction,
+                BlockState neighborState,
+                LevelAccessor level,
+                net.minecraft.core.BlockPos pos,
+                net.minecraft.core.BlockPos neighborPos) {
+            DoubleBlockHalf half = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF);
+            if ((half == DoubleBlockHalf.LOWER && direction == net.minecraft.core.Direction.UP)
+                    || (half == DoubleBlockHalf.UPPER && direction == net.minecraft.core.Direction.DOWN)) {
+                return neighborState.is(this) ? super.updateShape(state, direction, neighborState, level, pos, neighborPos)
+                        : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            }
+            return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
         }
     }
 
@@ -591,28 +640,17 @@ public final class JCMBlocks {
         }
     }
 
-    private static final class MinimalStairsBlock extends FacingBlock {
-        private static final EnumProperty<HalfPart> HALF = EnumProperty.create("half", HalfPart.class);
-        private static final EnumProperty<StairShapePart> SHAPE = EnumProperty.create("shape", StairShapePart.class);
-
+    private static final class MinimalStairsBlock extends StairBlock {
         private MinimalStairsBlock(BlockBehaviour.Properties properties) {
-            super(properties);
-            registerDefaultState(defaultBlockState()
-                    .setValue(HALF, HalfPart.BOTTOM)
-                    .setValue(SHAPE, StairShapePart.STRAIGHT));
-        }
-
-        @Override
-        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-            super.createBlockStateDefinition(builder);
-            builder.add(HALF, SHAPE);
+            super(Blocks.SMOOTH_STONE.defaultBlockState(), properties);
         }
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return super.getStateForPlacement(context)
-                    .setValue(HALF, context.getClickedFace() == net.minecraft.core.Direction.DOWN ? HalfPart.TOP : HalfPart.BOTTOM)
-                    .setValue(SHAPE, StairShapePart.STRAIGHT);
+            BlockState state = super.getStateForPlacement(context);
+            return state == null
+                    ? null
+                    : state.setValue(BlockStateProperties.HORIZONTAL_FACING, context.getHorizontalDirection().getOpposite());
         }
     }
 

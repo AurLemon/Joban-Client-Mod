@@ -23,9 +23,16 @@ public final class MainNeoForgeClient {
         NeoForgeNetworking.registerClient();
         JCMClientScreens.register();
         MTRScriptingMod.init();
-        MainEventBusClient.endClientTickRunnable = JCMClientLifecycle::tickClient;
-        MainEventBusClient.clientDisconnectRunnable = JCMClientLifecycle::clearClientCaches;
-        ModEventBusClient.resourceReloadRunnable = JCMClientReloadHooks::reloadClientResources;
+        MainEventBusClient.endClientTickRunnable = chain(MainEventBusClient.endClientTickRunnable, JCMClientLifecycle::tickClient);
+        MainEventBusClient.clientDisconnectRunnable = chain(MainEventBusClient.clientDisconnectRunnable, JCMClientLifecycle::handleClientDisconnect);
+        ModEventBusClient.resourceReloadRunnable = chain(ModEventBusClient.resourceReloadRunnable, JCMClientReloadHooks::reloadClientResources);
         LOGGER.info("Joban Client Mod NeoForge client initialized");
+    }
+
+    private static Runnable chain(Runnable existing, Runnable next) {
+        return existing == null ? next : () -> {
+            existing.run();
+            next.run();
+        };
     }
 }

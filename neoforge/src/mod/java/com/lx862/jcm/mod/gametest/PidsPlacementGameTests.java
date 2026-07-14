@@ -1,6 +1,7 @@
 package com.lx862.jcm.mod.gametest;
 
 import com.lx862.jcm.mod.Constants;
+import com.lx862.jcm.mod.block.JCMPIDSBlock;
 import com.lx862.jcm.mod.block.entity.PIDSBlockEntity;
 import com.lx862.jcm.mod.block.entity.PIDSProjectorBlockEntity;
 import com.lx862.jcm.mod.networking.PidsPayloadHandler;
@@ -78,6 +79,25 @@ public final class PidsPlacementGameTests {
             player.discard();
         });
         sequence.thenSucceed();
+    }
+
+    @GameTest(templateNamespace = Constants.MOD_ID, template = "empty_9x5x9")
+    public static void pidsPrimaryRendererOwnerFollowsPairForAllHorizontalDirections(GameTestHelper helper) {
+        Direction[] horizontalDirections = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+        for (int index = 0; index < horizontalDirections.length; index++) {
+            Direction facing = horizontalDirections[index];
+            BlockPos first = new BlockPos(1 + index * 2, 1, 4);
+            BlockPos second = first.relative(facing);
+            helper.setBlock(first, JCMBlocks.PIDS_1A.get().defaultBlockState().setValue(JCMPIDSBlock.FACING, facing));
+            helper.setBlock(second, JCMBlocks.PIDS_1A.get().defaultBlockState().setValue(JCMPIDSBlock.FACING, facing.getOpposite()));
+
+            PIDSBlockEntity firstEntity = helper.getBlockEntity(first);
+            PIDSBlockEntity secondEntity = helper.getBlockEntity(second);
+            if (firstEntity == null || secondEntity == null || firstEntity.isKeyBlock() == secondEntity.isKeyBlock()) {
+                helper.fail("Expected exactly one primary PIDS renderer owner for " + facing, first);
+            }
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = Constants.MOD_ID, template = "empty_9x5x9")
