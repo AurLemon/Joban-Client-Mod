@@ -15,11 +15,15 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class SpotLampBlock extends Block {
     public static final BooleanProperty CEILING = BooleanProperty.create("ceiling");
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
+    private static final VoxelShape GROUND_SHAPE = Block.box(4.0D, 0.0D, 4.0D, 12.0D, 0.25D, 12.0D);
+    private static final VoxelShape CEILING_SHAPE = Block.box(4.0D, 15.75D, 4.0D, 12.0D, 16.0D, 12.0D);
 
     public SpotLampBlock(BlockBehaviour.Properties properties) {
         super(properties.lightLevel(state -> state.getValue(LIT) ? 15 : 0));
@@ -44,6 +48,16 @@ public final class SpotLampBlock extends Block {
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return state.getValue(CEILING) ? CEILING_SHAPE : GROUND_SHAPE;
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return Shapes.empty();
     }
 
     @Override
