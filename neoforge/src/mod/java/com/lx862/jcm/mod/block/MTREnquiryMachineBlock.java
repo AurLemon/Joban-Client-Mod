@@ -30,13 +30,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.mtr.block.IBlock;
 
 public final class MTREnquiryMachineBlock extends HorizontalDirectionalBlock implements EnquiryMachineBehavior {
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
-    private static final VoxelShape LOWER_NORTH_SHAPE = Shapes.box(4 / 16D, 0, 4.5 / 16D, 12 / 16D, 15 / 16D, 11.5 / 16D);
-    private static final VoxelShape UPPER_NORTH_BASE = Shapes.box(4 / 16D, 0, 4.5 / 16D, 12 / 16D, 5.6 / 16D, 11.5 / 16D);
-    private static final VoxelShape UPPER_NORTH_BAR = Shapes.box(4 / 16D, 5.6569 / 16D, 5.85 / 16D, 12 / 16D, 10.1519 / 16D, 5.95 / 16D);
 
     public MTREnquiryMachineBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -74,11 +72,13 @@ public final class MTREnquiryMachineBlock extends HorizontalDirectionalBlock imp
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide()) {
+        // In survival, neighbor updates remove the other parts and the loot table selects the owner.
+        if (player.isCreative() && !level.isClientSide()) {
             BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
             BlockState otherState = level.getBlockState(otherPos);
             if (otherState.is(this)) {
-                level.destroyBlock(otherPos, false);
+                level.setBlock(otherPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
             }
         }
         return super.playerWillDestroy(level, pos, state, player);
@@ -101,25 +101,17 @@ public final class MTREnquiryMachineBlock extends HorizontalDirectionalBlock imp
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        boolean upper = state.getValue(HALF) == DoubleBlockHalf.UPPER;
-        return switch (state.getValue(FACING)) {
-            case EAST -> upper
-                    ? Shapes.or(
-                            Shapes.box(4.5 / 16D, 0, 4 / 16D, 11.5 / 16D, 5.6 / 16D, 12 / 16D),
-                            Shapes.box(10.05 / 16D, 5.6569 / 16D, 4 / 16D, 10.15 / 16D, 10.1519 / 16D, 12 / 16D))
-                    : Shapes.box(4.5 / 16D, 0, 4 / 16D, 11.5 / 16D, 15 / 16D, 12 / 16D);
-            case SOUTH -> upper
-                    ? Shapes.or(
-                            Shapes.box(4 / 16D, 0, 4.5 / 16D, 12 / 16D, 5.6 / 16D, 11.5 / 16D),
-                            Shapes.box(4 / 16D, 5.6569 / 16D, 10.05 / 16D, 12 / 16D, 10.1519 / 16D, 10.15 / 16D))
-                    : Shapes.box(4 / 16D, 0, 4.5 / 16D, 12 / 16D, 15 / 16D, 11.5 / 16D);
-            case WEST -> upper
-                    ? Shapes.or(
-                            Shapes.box(4.5 / 16D, 0, 4 / 16D, 11.5 / 16D, 5.6 / 16D, 12 / 16D),
-                            Shapes.box(5.85 / 16D, 5.6569 / 16D, 4 / 16D, 5.95 / 16D, 10.1519 / 16D, 12 / 16D))
-                    : Shapes.box(4.5 / 16D, 0, 4 / 16D, 11.5 / 16D, 15 / 16D, 12 / 16D);
-            case NORTH, UP, DOWN -> upper ? Shapes.or(UPPER_NORTH_BASE, UPPER_NORTH_BAR) : LOWER_NORTH_SHAPE;
-        };
+        Direction facing = IBlock.getStatePropertySafe(state, FACING);
+        DoubleBlockHalf half = IBlock.getStatePropertySafe(state, HALF);
+        if (half == DoubleBlockHalf.LOWER) {
+            return IBlock.getVoxelShapeByDirection(4, 0, 4.5, 12, 15, 11.5, facing);
+        }
+        if (half == DoubleBlockHalf.UPPER) {
+            VoxelShape vx1 = IBlock.getVoxelShapeByDirection(4, 0, 4.5, 12, 5.6, 11.5, facing);
+            VoxelShape vx2 = IBlock.getVoxelShapeByDirection(4, 5.6569, 5.85, 12, 10.1519, 5.95, facing);
+            return Shapes.or(vx1, vx2);
+        }
+        return Shapes.empty();
     }
 
     @Override

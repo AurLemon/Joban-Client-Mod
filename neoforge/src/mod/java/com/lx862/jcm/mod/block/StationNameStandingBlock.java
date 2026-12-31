@@ -1,9 +1,11 @@
 package com.lx862.jcm.mod.block;
 
+import net.minecraft.world.level.block.Block;
 import com.lx862.jcm.mod.block.entity.StationNameStandingBlockEntity;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import org.mtr.block.IBlock;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -72,7 +74,8 @@ public final class StationNameStandingBlock extends BaseEntityBlock implements E
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
-        if (!level.isClientSide()) {
+        // In survival, neighbor updates remove the other parts and the loot table selects the owner.
+        if (player.isCreative() && !level.isClientSide()) {
             BlockPos basePos = switch (state.getValue(THIRD)) {
                 case LOWER -> pos;
                 case MIDDLE -> pos.below();
@@ -80,8 +83,9 @@ public final class StationNameStandingBlock extends BaseEntityBlock implements E
             };
             for (int i = 0; i < 3; i++) {
                 BlockPos targetPos = basePos.above(i);
-                if (level.getBlockState(targetPos).is(this)) {
-                    level.destroyBlock(targetPos, false);
+                if (!targetPos.equals(pos) && level.getBlockState(targetPos).is(this)) {
+                    level.setBlock(targetPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
                 }
             }
         }
@@ -118,7 +122,14 @@ public final class StationNameStandingBlock extends BaseEntityBlock implements E
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return Shapes.box(4 / 16D, 0, 4 / 16D, 12 / 16D, 1, 12 / 16D);
+        Direction facing = state.getValue(FACING);
+        return switch (state.getValue(THIRD)) {
+            case LOWER -> Shapes.or(
+                    IBlock.getVoxelShapeByDirection(1, 0, 0, 2, 16, 1, facing),
+                    IBlock.getVoxelShapeByDirection(14, 0, 0, 15, 16, 1, facing));
+            case MIDDLE -> IBlock.getVoxelShapeByDirection(1, 0, 0, 15, 16, 1, facing);
+            case UPPER -> IBlock.getVoxelShapeByDirection(1, 0, 0, 15, 6, 1, facing);
+        };
     }
 
     @Override

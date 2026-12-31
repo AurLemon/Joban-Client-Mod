@@ -48,7 +48,6 @@ public final class PidsProjectorPayloadHandler {
                     payload.rotateY(),
                     payload.rotateZ(),
                     payload.scale());
-            projectorBlockEntity.setChanged();
         }
     }
 }

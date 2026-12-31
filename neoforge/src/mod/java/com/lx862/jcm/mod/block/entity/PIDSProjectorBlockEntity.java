@@ -33,8 +33,8 @@ public final class PIDSProjectorBlockEntity extends PIDSBlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag compoundTag, HolderLookup.Provider registries) {
-        super.saveAdditional(compoundTag, registries);
+    protected void writeDisplayData(CompoundTag compoundTag) {
+        super.writeDisplayData(compoundTag);
         compoundTag.putDouble("x1", offsetX);
         compoundTag.putDouble("y1", offsetY);
         compoundTag.putDouble("z1", offsetZ);
@@ -77,7 +77,6 @@ public final class PIDSProjectorBlockEntity extends PIDSBlockEntity {
             double rotateY,
             double rotateZ,
             double scale) {
-        super.setData(customMessages, platformIds, rowHidden, hidePlatformNumber, presetId);
         this.offsetX = offsetX;
         this.offsetY = offsetY;
         this.offsetZ = offsetZ;
@@ -85,7 +84,7 @@ public final class PIDSProjectorBlockEntity extends PIDSBlockEntity {
         this.rotateY = rotateY;
         this.rotateZ = rotateZ;
         this.scale = scale <= 0.0D ? 1.0D : scale;
-        setChanged();
+        super.setData(customMessages, platformIds, rowHidden, hidePlatformNumber, presetId);
     }
 
     public double getOffsetX() {

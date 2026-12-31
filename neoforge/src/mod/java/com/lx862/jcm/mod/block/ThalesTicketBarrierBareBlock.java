@@ -18,11 +18,11 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.mtr.block.BlockGlassFence;
+import org.mtr.block.IBlock;
 
 public final class ThalesTicketBarrierBareBlock extends HorizontalDirectionalBlock {
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -92,27 +92,18 @@ public final class ThalesTicketBarrierBareBlock extends HorizontalDirectionalBlo
     }
 
     private static VoxelShape makeShape(BlockState state, boolean collision) {
-        Direction facing = state.getValue(FACING);
-        boolean hasFence = state.getValue(TYPE) != 0;
-        boolean flipped = state.getValue(FLIPPED);
-        VoxelShape barrier = orientedBox(12, 0, 0, 16, collision ? 24 : 16, 16, facing);
+        Direction facing = IBlock.getStatePropertySafe(state, FACING);
+        boolean hasFence = IBlock.getStatePropertySafe(state, TYPE) != 0;
+        boolean flipped = IBlock.getStatePropertySafe(state, FLIPPED);
+        VoxelShape barrier = IBlock.getVoxelShapeByDirection(12, 0, 0, 16, collision ? 24 : 16, 16, facing);
         if (!hasFence) {
             return barrier;
         }
 
         VoxelShape fence = flipped
-                ? orientedBox(0, 0, 13, 12, collision ? 24 : 19, 16, facing)
-                : orientedBox(0, 0, 0, 12, collision ? 24 : 19, 3, facing);
-        return Shapes.join(barrier, fence, BooleanOp.OR);
-    }
-
-    private static VoxelShape orientedBox(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, Direction facing) {
-        return switch (facing) {
-            case EAST -> Shapes.box(minZ / 16D, minY / 16D, (16D - maxX) / 16D, maxZ / 16D, maxY / 16D, (16D - minX) / 16D);
-            case SOUTH -> Shapes.box((16D - maxX) / 16D, minY / 16D, (16D - maxZ) / 16D, (16D - minX) / 16D, maxY / 16D, (16D - minZ) / 16D);
-            case WEST -> Shapes.box((16D - maxZ) / 16D, minY / 16D, minX / 16D, (16D - minZ) / 16D, maxY / 16D, maxX / 16D);
-            case NORTH, UP, DOWN -> Shapes.box(minX / 16D, minY / 16D, minZ / 16D, maxX / 16D, maxY / 16D, maxZ / 16D);
-        };
+                ? IBlock.getVoxelShapeByDirection(0, 0, 13, 12, collision ? 24 : 19, 16, facing)
+                : IBlock.getVoxelShapeByDirection(0, 0, 0, 12, collision ? 24 : 19, 3, facing);
+        return Shapes.or(barrier, fence);
     }
 
     private static BlockState getFenceState(BlockState nearbyState, Direction direction, BlockState state, LevelAccessor level, BlockPos pos) {

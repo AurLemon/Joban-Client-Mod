@@ -30,21 +30,20 @@ public final class PidsRenderCalibration {
      * so existing local settings keep working when the renderer changes.
      */
     public static Calibration getBaseTransform(String pidsType) {
+        // The two halves meet half a block from the key block's center.
+        // Keep both faces centered on that seam. LCD has an 11/16 bezel per half.
         return switch (pidsType) {
-            case "pids_1a" -> new Calibration(
-                    new Transform(0.435F, 0.150F, -0.130F, 0.0F),
-                    new Transform(0.405F, 0.140F, 0.130F, 0.0F));
-            case "lcd_pids" -> new Calibration(
-                    new Transform(0.170F, 0.105F, -0.130F, 0.0F),
-                    new Transform(0.165F, 0.100F, 0.130F, 0.0F));
-            case "rv_pids" -> new Calibration(
-                    new Transform(0.175F, 0.140F, -0.128F, 0.0F),
-                    new Transform(0.175F, 0.135F, 0.128F, 0.0F));
-            case "rv_pids_sil_1", "rv_pids_sil_2" -> new Calibration(
-                    new Transform(0.185F, 0.135F, -0.645F, -22.5F),
-                    new Transform(0.175F, 0.150F, 0.655F, 22.5F));
+            case "pids_1a" -> paired(186, 0.155F, 0.130F, 0);
+            case "lcd_pids" -> paired(133, 0.125F, 0.130F, 0);
+            case "rv_pids" -> paired(136, 0.140F, 0.128F, 0);
+            case "rv_pids_sil_1", "rv_pids_sil_2" -> paired(136, 0.155F, 0.650F, 22.5F);
             default -> Calibration.DEFAULT;
         };
+    }
+
+    private static Calibration paired(float width, float top, float depth, float tilt) {
+        float x = width / (2 * 96.0F) - 0.5F;
+        return new Calibration(new Transform(x, top, -depth, -tilt), new Transform(x, top, depth, tilt));
     }
 
     public static Calibration getEffectiveTransform(String pidsType) {

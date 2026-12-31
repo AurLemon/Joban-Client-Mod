@@ -144,3 +144,12 @@
 ## Misc
 
 1. 如有更新，需要时刻更新项目内的 docs/ 和 AGENTS.md，避免过时。 
+
+## Oxygen 2027-01-01
+
+- 1.21.1 使用独立维护的 NeoForge 模型、字体与数据，setupFiles 跳过此版本。不要用 Fabric 资源覆盖。见 [PIDS 与方块验收](docs/oxygen-pids.md)。
+- 非 PIDS 的定向装饰形状位于 JCMShapes 与各专用方块。修改时分开核对轮廓和实体碰撞。三段式立柱使用 lower、middle、upper，放置检查上方两格。
+
+## Oxygen Phase 1（2027-01-01）
+
+1.21.1 用 data/jsblock/recipe 与 loot_table/blocks、tags/item 与 tags/block。组合结构的掉落由主段条件控制，不能从 getDrops 返回不可修改的空列表。见 docs/oxygen-pids.md。

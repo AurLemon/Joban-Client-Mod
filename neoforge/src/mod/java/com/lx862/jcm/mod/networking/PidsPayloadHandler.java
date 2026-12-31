@@ -36,7 +36,7 @@ public final class PidsPayloadHandler {
         BlockPos otherPos = payload.blockPos().relative(state.getValue(JCMPIDSBlock.FACING));
         if (!otherPos.equals(payload.blockPos())) {
             BlockState otherState = player.level().getBlockState(otherPos);
-            if (otherState.getBlock() instanceof JCMPIDSBlock) {
+            if (otherState.is(state.getBlock()) && otherState.getValue(JCMPIDSBlock.FACING) == state.getValue(JCMPIDSBlock.FACING).getOpposite()) {
                 update(player, otherPos, payload.customMessages(), payload.rowHidden(), payload.hidePlatformNumber(), payload.presetId(), platformIds);
             }
         }
@@ -58,7 +58,6 @@ public final class PidsPayloadHandler {
                     pidsBlockEntity.getDefaultPresetId(),
                     player.server.getResourceManager());
             pidsBlockEntity.setData(customMessages, new LongAVLTreeSet(platformIds), rowHidden, hidePlatformNumber, resolvedPresetId);
-            pidsBlockEntity.setChanged();
         }
     }
 }

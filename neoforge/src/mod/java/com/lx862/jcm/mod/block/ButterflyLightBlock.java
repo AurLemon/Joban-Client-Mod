@@ -26,14 +26,12 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.mtr.block.IBlock;
 
 public final class ButterflyLightBlock extends BaseEntityBlock implements EntityBlock {
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final VoxelShape NORTH_SHAPE = Shapes.box(2 / 16D, 0, 0, 14 / 16D, 5.85 / 16D, 10 / 16D);
 
     public ButterflyLightBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -72,12 +70,7 @@ public final class ButterflyLightBlock extends BaseEntityBlock implements Entity
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(FACING)) {
-            case EAST -> Shapes.box(6 / 16D, 0, 2 / 16D, 16 / 16D, 5.85 / 16D, 14 / 16D);
-            case SOUTH -> Shapes.box(2 / 16D, 0, 6 / 16D, 14 / 16D, 5.85 / 16D, 16 / 16D);
-            case WEST -> Shapes.box(0, 0, 2 / 16D, 10 / 16D, 5.85 / 16D, 14 / 16D);
-            case NORTH, UP, DOWN -> NORTH_SHAPE;
-        };
+        return IBlock.getVoxelShapeByDirection(2, 0, 0, 14, 5.85, 10, IBlock.getStatePropertySafe(state, FACING));
     }
 
     @Override

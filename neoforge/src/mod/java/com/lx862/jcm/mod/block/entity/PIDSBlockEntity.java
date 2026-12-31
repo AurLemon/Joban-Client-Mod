@@ -3,6 +3,8 @@ package com.lx862.jcm.mod.block.entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,6 +47,22 @@ public abstract class PIDSBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag compoundTag, HolderLookup.Provider registries) {
         super.saveAdditional(compoundTag, registries);
+        writeDisplayData(compoundTag);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        writeDisplayData(tag);
+        return tag;
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    protected void writeDisplayData(CompoundTag compoundTag) {
         for (int i = 0; i < getRowAmount(); i++) {
             String customMessage = this.customMessages[i] == null ? "" : this.customMessages[i];
             boolean rowHidden = this.rowHidden[i];
@@ -83,6 +101,10 @@ public abstract class PIDSBlockEntity extends BlockEntity {
         this.platformIds.clear();
         this.platformIds.addAll(filteredPlatforms);
         setChanged();
+        if (level != null && !level.isClientSide()) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
     }
 
     public String getPresetId() {

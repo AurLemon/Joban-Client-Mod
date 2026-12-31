@@ -25,13 +25,12 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.mtr.block.IBlock;
 
 public final class FireAlarmBlock extends HorizontalDirectionalBlock {
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final BooleanProperty UNPOWERED = BooleanProperty.create("unpowered");
-    private static final VoxelShape NORTH_SHAPE = Shapes.box(5 / 16D, 5 / 16D, 0, 11 / 16D, 11 / 16D, 1 / 16D);
 
     public FireAlarmBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -70,12 +69,7 @@ public final class FireAlarmBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(FACING)) {
-            case EAST -> Shapes.box(15 / 16D, 5 / 16D, 5 / 16D, 1, 11 / 16D, 11 / 16D);
-            case SOUTH -> Shapes.box(5 / 16D, 5 / 16D, 15 / 16D, 11 / 16D, 11 / 16D, 1);
-            case WEST -> Shapes.box(0, 5 / 16D, 5 / 16D, 1 / 16D, 11 / 16D, 11 / 16D);
-            case NORTH, UP, DOWN -> NORTH_SHAPE;
-        };
+        return IBlock.getVoxelShapeByDirection(5, 5, 0, 11, 11, 1, IBlock.getStatePropertySafe(state, FACING));
     }
 
     @Override

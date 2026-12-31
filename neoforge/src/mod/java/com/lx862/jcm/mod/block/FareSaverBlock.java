@@ -36,7 +36,6 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.mtr.block.IBlock;
@@ -44,7 +43,6 @@ import org.mtr.block.IBlock;
 public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock {
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final EnumProperty<ThirdPart> THIRD = EnumProperty.create("third", ThirdPart.class);
-    private static final VoxelShape NORTH_SHAPE = Shapes.box(3 / 16D, 0, 6.5 / 16D, 13 / 16D, 1, 9.5 / 16D);
     private static final Map<UUID, Integer> DISCOUNT_LIST = new HashMap<>();
 
     public FareSaverBlock(BlockBehaviour.Properties properties) {
@@ -96,12 +94,7 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(FACING)) {
-            case EAST -> Shapes.box(6.5 / 16D, 0, 3 / 16D, 9.5 / 16D, 1, 13 / 16D);
-            case SOUTH -> NORTH_SHAPE;
-            case WEST -> Shapes.box(6.5 / 16D, 0, 3 / 16D, 9.5 / 16D, 1, 13 / 16D);
-            case NORTH, UP, DOWN -> NORTH_SHAPE;
-        };
+        return IBlock.getVoxelShapeByDirection(3, 0, 6.5, 13, 16, 9.5, IBlock.getStatePropertySafe(state, FACING));
     }
 
     @Override
@@ -166,7 +159,8 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
-        if (!level.isClientSide()) {
+        // In survival, neighbor updates remove the other parts and the loot table selects the owner.
+        if (player.isCreative() && !level.isClientSide()) {
             BlockPos basePos = switch (state.getValue(THIRD)) {
                 case LOWER -> pos;
                 case MIDDLE -> pos.below();
@@ -174,8 +168,9 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
             };
             for (int i = 0; i < 3; i++) {
                 BlockPos targetPos = basePos.above(i);
-                if (level.getBlockState(targetPos).is(this)) {
-                    level.destroyBlock(targetPos, false);
+                if (!targetPos.equals(pos) && level.getBlockState(targetPos).is(this)) {
+                    level.setBlock(targetPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
                 }
             }
         }

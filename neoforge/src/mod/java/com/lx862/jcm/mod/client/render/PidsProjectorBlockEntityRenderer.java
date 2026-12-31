@@ -3,11 +3,25 @@ package com.lx862.jcm.mod.client.render;
 import com.lx862.jcm.mod.block.entity.PIDSProjectorBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 
 public final class PidsProjectorBlockEntityRenderer extends PidsBlockEntityRenderer<PIDSProjectorBlockEntity> {
     public PidsProjectorBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
-        super(context, 136, 76, 0.01F, 0.0F, 0.0F, 0.0F, 0.0F);
+        super(context, 136, 76);
+    }
+
+    @Override
+    protected Direction getFacing(BlockState state) {
+        // Projectors have no FACING property. Their saved rotations drive the screen.
+        return Direction.NORTH;
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(PIDSProjectorBlockEntity blockEntity) {
+        return AABB.INFINITE;
     }
 
     @Override

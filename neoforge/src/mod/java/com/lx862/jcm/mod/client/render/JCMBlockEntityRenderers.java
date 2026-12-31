@@ -25,12 +25,12 @@ public final class JCMBlockEntityRenderers {
         event.registerBlockEntityRenderer(JCMBlockEntities.FARE_SAVER.get(), FareSaverBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(JCMBlockEntities.KCR_STATION_NAME_SIGN.get(), KCRStationNameSignBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(JCMBlockEntities.KCR_STATION_NAME_SIGN_STATION_COLOR.get(), KCRStationNameSignBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(JCMBlockEntities.PIDS_1A.get(), context -> new PidsBlockEntityRenderer<>(context, 186, 60, 0.01F, 0.0F, 0.0F, 0.0F, 0.0F));
-        event.registerBlockEntityRenderer(JCMBlockEntities.LCD_PIDS.get(), context -> new PidsBlockEntityRenderer<>(context, 133, 72, 0.01F, 0.0F, 0.0F, 0.0F, 0.0F));
+        event.registerBlockEntityRenderer(JCMBlockEntities.PIDS_1A.get(), context -> new PidsBlockEntityRenderer<>(context, 186, 60));
+        event.registerBlockEntityRenderer(JCMBlockEntities.LCD_PIDS.get(), context -> new PidsBlockEntityRenderer<>(context, 133, 72));
         event.registerBlockEntityRenderer(JCMBlockEntities.PIDS_PROJECTOR.get(), PidsProjectorBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS.get(), context -> new PidsBlockEntityRenderer<>(context, 136, 76, 0.01F, 0.0F, 0.0F, 0.0F, 0.0F));
-        event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS_SIL_1.get(), RVPidsSilBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS_SIL_2.get(), RVPidsSilBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS.get(), context -> new PidsBlockEntityRenderer<>(context, 136, 76));
+        event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS_SIL_1.get(), context -> new PidsBlockEntityRenderer<>(context, 136, 76));
+        event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS_SIL_2.get(), context -> new PidsBlockEntityRenderer<>(context, 136, 76));
         event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_INVERTED_RED_ABOVE.get(), context -> new SignalLightInvertedBlockEntityRenderer(context, 0xFF0000FF, true));
         event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_INVERTED_RED_BELOW.get(), context -> new SignalLightInvertedBlockEntityRenderer(context, 0xFF00FF00, false));
         event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_RED_BELOW.get(), StaticSignalLightBlockEntityRenderer::new);

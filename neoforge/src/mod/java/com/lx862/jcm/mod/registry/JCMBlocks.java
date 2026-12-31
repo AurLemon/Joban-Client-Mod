@@ -1,5 +1,11 @@
 package com.lx862.jcm.mod.registry;
 
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import com.lx862.jcm.mod.block.APGDoorDRLBlock;
 import com.lx862.jcm.mod.block.APGGlassDRLBlock;
 import com.lx862.jcm.mod.block.APGGlassEndDRLBlock;
@@ -60,8 +66,10 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -98,7 +106,7 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> CIRCLE_WALL_7 = registerFacingBlock("circle_wall_7", 8.0F);
     public static final DeferredBlock<Block> DEPARTURE_POLE = registerFacingBlock("departure_pole", 3.0F);
     public static final DeferredBlock<Block> DEPARTURE_TIMER = registerDepartureTimerBlock("departure_timer", 3.0F);
-    public static final DeferredBlock<Block> EXIT_SIGN_EVEN = registerFacingLeftBlock("exit_sign_even", METAL_STRENGTH_LIGHT);
+    public static final DeferredBlock<Block> EXIT_SIGN_EVEN = registerFacingLeftBlock("exit_sign_even", METAL_STRENGTH_LIGHT, HorizontalSupport.CEILING);
     public static final DeferredBlock<Block> EXIT_SIGN_ODD = registerFacingBlock("exit_sign_odd", METAL_STRENGTH_LIGHT);
     public static final DeferredBlock<Block> FARE_SAVER = registerFareSaverBlock("fare_saver", 4.0F);
     public static final DeferredBlock<Block> FIRE_ALARM = registerFireAlarmBlock("fire_alarm", METAL_STRENGTH_LIGHT);
@@ -112,7 +120,7 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> KCR_ENQUIRY_MACHINE = registerKcrEnquiryMachineBlock("kcr_enquiry_machine", 4.0F);
     public static final DeferredBlock<Block> KCR_NAME_SIGN = registerKcrNameSignBlock("kcr_name_sign", 4.0F, false);
     public static final DeferredBlock<Block> KCR_NAME_SIGN_STATION_COLOR = registerKcrNameSignBlock("kcr_name_sign_station_color", 4.0F, true);
-    public static final DeferredBlock<Block> KCR_TRESPASS_SIGN = registerFacingLeftBlock("kcr_trespass_sign", 4.0F);
+    public static final DeferredBlock<Block> KCR_TRESPASS_SIGN = registerFacingLeftBlock("kcr_trespass_sign", 4.0F, HorizontalSupport.WALL);
     public static final DeferredBlock<Block> LCD_PIDS = registerLcdPidsBlock("lcd_pids");
     public static final DeferredBlock<Block> LIGHT_BLOCK = registerBehaviorLightBlock("light_block", 1.0F);
     public static final DeferredBlock<Block> LIGHT_LANTERN = registerLightLanternBlock("light_lantern", 4.0F);
@@ -177,7 +185,11 @@ public final class JCMBlocks {
     }
 
     private static DeferredBlock<Block> registerFacingLeftBlock(String name, float strength) {
-        return register(name, () -> new FacingLeftBlock(baseProperties(strength)));
+        return registerFacingLeftBlock(name, strength, HorizontalSupport.NONE);
+    }
+
+    private static DeferredBlock<Block> registerFacingLeftBlock(String name, float strength, HorizontalSupport support) {
+        return register(name, () -> new FacingLeftBlock(baseProperties(strength), support));
     }
 
     private static DeferredBlock<Block> registerFacingRightBlock(String name, float strength) {
@@ -393,6 +405,18 @@ public final class JCMBlocks {
         }
 
         @Override
+        protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            VoxelShape shape = JCMShapes.outline(BuiltInRegistries.BLOCK.getKey(this).getPath(), state, state.getValue(FACING));
+            return shape != null ? shape : super.getShape(state, level, pos, context);
+        }
+
+        @Override
+        protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+            VoxelShape shape = JCMShapes.collision(BuiltInRegistries.BLOCK.getKey(this).getPath(), state.getValue(FACING));
+            return shape != null ? shape : super.getCollisionShape(state, level, pos, context);
+        }
+
+        @Override
         protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
             return codec;
         }
@@ -448,12 +472,12 @@ public final class JCMBlocks {
 
         @Override
         public BlockState playerWillDestroy(Level level, net.minecraft.core.BlockPos pos, BlockState state, Player player) {
-            if (!level.isClientSide()) {
+            if (!level.isClientSide() && player.isCreative()) {
                 net.minecraft.core.BlockPos otherPos = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
                         ? pos.above()
                         : pos.below();
                 if (level.getBlockState(otherPos).is(this)) {
-                    level.destroyBlock(otherPos, false);
+                    level.setBlock(otherPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
                 }
             }
             return super.playerWillDestroy(level, pos, state, player);
@@ -477,11 +501,27 @@ public final class JCMBlocks {
         }
     }
 
-    private static final class FacingLeftBlock extends FacingBlock {
-        private static final BooleanProperty LEFT = BooleanProperty.create("left");
+    private static boolean isTopSlab(BlockState state) {
+        return state.hasProperty(BlockStateProperties.SLAB_TYPE)
+                && state.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.TOP;
+    }
 
-        private FacingLeftBlock(BlockBehaviour.Properties properties) {
+    private static boolean shouldExtendForSlab(LevelReader level, BlockPos pos) {
+        return isTopSlab(level.getBlockState(pos.above()));
+    }
+
+    private enum HorizontalSupport {
+        NONE,
+        CEILING,
+        WALL
+    }
+
+    private static final class FacingLeftBlock extends FacingBlock {
+        private final HorizontalSupport support;
+
+        private FacingLeftBlock(BlockBehaviour.Properties properties, HorizontalSupport support) {
             super(properties);
+            this.support = support;
             registerDefaultState(defaultBlockState().setValue(LEFT, true));
         }
 
@@ -493,7 +533,110 @@ public final class JCMBlocks {
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return super.getStateForPlacement(context).setValue(LEFT, true);
+            BlockState baseState = super.getStateForPlacement(context);
+            if (baseState == null) {
+                return null;
+            }
+            Level level = context.getLevel();
+            BlockPos pos = context.getClickedPos();
+            Direction facing = baseState.getValue(FacingBlock.FACING);
+            BlockPos secondaryPos = pos.relative(facing.getClockWise());
+            if (!level.getWorldBorder().isWithinBounds(secondaryPos)
+                    || !level.getBlockState(pos).canBeReplaced(context)
+                    || !level.getBlockState(secondaryPos).canBeReplaced(context)) {
+                return null;
+            }
+            if (!hasSupport(level, pos, facing) || !hasSupport(level, secondaryPos, facing)) {
+                return null;
+            }
+            return baseState.setValue(LEFT, true);
+        }
+
+        @Override
+        public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+            if (!level.isClientSide() && state.getValue(LEFT)) {
+                Direction facing = state.getValue(FacingBlock.FACING);
+                level.setBlock(pos.relative(facing.getClockWise()), state.setValue(LEFT, false), Block.UPDATE_ALL);
+            }
+        }
+
+        @Override
+        public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+            if (!level.isClientSide() && player.isCreative() && !state.getValue(LEFT)) {
+                Direction facing = state.getValue(FacingBlock.FACING);
+                BlockPos leftPos = pos.relative(facing.getCounterClockWise());
+                BlockState leftState = level.getBlockState(leftPos);
+                if (isMatchingPartner(leftState, facing, true)) {
+                    level.setBlock(leftPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                    level.levelEvent(player, 2001, leftPos, Block.getId(leftState));
+                }
+            }
+            return super.playerWillDestroy(level, pos, state, player);
+        }
+
+        @Override
+        protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+            return hasSupport(level, pos, state.getValue(FacingBlock.FACING));
+        }
+
+        @Override
+        protected BlockState updateShape(
+                BlockState state,
+                Direction direction,
+                BlockState neighborState,
+                LevelAccessor level,
+                BlockPos pos,
+                BlockPos neighborPos) {
+            Direction facing = state.getValue(FacingBlock.FACING);
+            boolean isLeft = state.getValue(LEFT);
+            Direction partnerDirection = isLeft ? facing.getClockWise() : facing.getCounterClockWise();
+            if (direction == partnerDirection && !isMatchingPartner(neighborState, facing, !isLeft)) {
+                return Blocks.AIR.defaultBlockState();
+            }
+            if (!hasSupportAfterUpdate(level, pos, facing, direction, neighborState, neighborPos)) {
+                return Blocks.AIR.defaultBlockState();
+            }
+            return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+        }
+
+        @Override
+        protected BlockState mirror(BlockState state, Mirror mirror) {
+            return mirror == Mirror.NONE ? state : super.mirror(state, mirror).cycle(LEFT);
+        }
+
+        private boolean isMatchingPartner(BlockState candidate, Direction facing, boolean expectedLeft) {
+            return candidate.is(this)
+                    && candidate.getValue(LEFT) == expectedLeft
+                    && candidate.getValue(FacingBlock.FACING) == facing;
+        }
+
+        private boolean hasSupport(LevelReader level, BlockPos pos, Direction facing) {
+            return switch (support) {
+                case NONE -> true;
+                case CEILING -> !level.getBlockState(pos.above()).isAir();
+                case WALL -> {
+                    BlockPos wallPos = pos.relative(facing);
+                    yield level.getBlockState(wallPos).isFaceSturdy(level, wallPos, facing.getOpposite());
+                }
+            };
+        }
+
+        private boolean hasSupportAfterUpdate(
+                LevelReader level,
+                BlockPos pos,
+                Direction facing,
+                Direction direction,
+                BlockState neighborState,
+                BlockPos neighborPos) {
+            return switch (support) {
+                case NONE -> true;
+                case CEILING -> direction == Direction.UP
+                        ? !neighborState.isAir()
+                        : !level.getBlockState(pos.above()).isAir();
+                case WALL -> direction == facing
+                        ? neighborState.isFaceSturdy(level, neighborPos, facing.getOpposite())
+                        : hasSupport(level, pos, facing);
+            };
         }
     }
 
@@ -533,12 +676,48 @@ public final class JCMBlocks {
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return super.getStateForPlacement(context).setValue(IS_SLAB, false);
+            BlockPos pos = context.getClickedPos();
+            Level level = context.getLevel();
+            BlockState belowState = level.getBlockState(pos.below());
+            if (!canPlaceOn(belowState)) {
+                return null;
+            }
+            Direction facing = belowState.hasProperty(FacingBlock.FACING)
+                    ? belowState.getValue(FacingBlock.FACING)
+                    : context.getHorizontalDirection();
+            return defaultBlockState()
+                    .setValue(FacingBlock.FACING, facing)
+                    .setValue(IS_SLAB, shouldExtendForSlab(level, pos));
+        }
+
+        @Override
+        protected BlockState updateShape(
+                BlockState state,
+                Direction direction,
+                BlockState neighborState,
+                LevelAccessor level,
+                BlockPos pos,
+                BlockPos neighborPos) {
+            boolean isSlab = direction == Direction.UP
+                    ? isTopSlab(neighborState)
+                    : shouldExtendForSlab(level, pos);
+            return super.updateShape(
+                    state.setValue(IS_SLAB, isSlab),
+                    direction,
+                    neighborState,
+                    level,
+                    pos,
+                    neighborPos);
+        }
+
+        private boolean canPlaceOn(BlockState belowState) {
+            return belowState.is(STATION_CEILING_WRL_SINGLE.get())
+                    || belowState.is(STATION_CEILING_WRL_SINGLE_STATION_COLOR.get())
+                    || belowState.is(this);
         }
     }
 
     private static final class FacingLeftSlabBlock extends FacingBlock {
-        private static final BooleanProperty LEFT = BooleanProperty.create("left");
         private static final BooleanProperty IS_SLAB = BooleanProperty.create("is_slab");
 
         private FacingLeftSlabBlock(BlockBehaviour.Properties properties) {
@@ -554,9 +733,51 @@ public final class JCMBlocks {
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return super.getStateForPlacement(context)
-                    .setValue(LEFT, true)
-                    .setValue(IS_SLAB, false);
+            BlockPos pos = context.getClickedPos();
+            Level level = context.getLevel();
+            BlockState belowState = level.getBlockState(pos.below());
+            if (!canPlaceOn(belowState)) {
+                return null;
+            }
+            Direction facing = belowState.hasProperty(FacingBlock.FACING)
+                    ? belowState.getValue(FacingBlock.FACING)
+                    : context.getHorizontalDirection();
+            boolean isLeft = !belowState.hasProperty(LEFT) || belowState.getValue(LEFT);
+            return defaultBlockState()
+                    .setValue(FacingBlock.FACING, facing)
+                    .setValue(LEFT, isLeft)
+                    .setValue(IS_SLAB, shouldExtendForSlab(level, pos));
+        }
+
+        @Override
+        protected BlockState updateShape(
+                BlockState state,
+                Direction direction,
+                BlockState neighborState,
+                LevelAccessor level,
+                BlockPos pos,
+                BlockPos neighborPos) {
+            boolean isSlab = direction == Direction.UP
+                    ? isTopSlab(neighborState)
+                    : shouldExtendForSlab(level, pos);
+            return super.updateShape(
+                    state.setValue(IS_SLAB, isSlab),
+                    direction,
+                    neighborState,
+                    level,
+                    pos,
+                    neighborPos);
+        }
+
+        @Override
+        protected BlockState mirror(BlockState state, Mirror mirror) {
+            return mirror == Mirror.NONE ? state : super.mirror(state, mirror).cycle(LEFT);
+        }
+
+        private boolean canPlaceOn(BlockState belowState) {
+            return belowState.is(STATION_CEILING_WRL.get())
+                    || belowState.is(STATION_CEILING_WRL_STATION_COLOR.get())
+                    || belowState.is(this);
         }
     }
 
@@ -581,7 +802,6 @@ public final class JCMBlocks {
     }
 
     private static final class FacingThirdBlock extends FacingBlock {
-        private static final EnumProperty<ThirdPart> THIRD = EnumProperty.create("third", ThirdPart.class);
 
         private FacingThirdBlock(BlockBehaviour.Properties properties) {
             super(properties);
@@ -596,7 +816,54 @@ public final class JCMBlocks {
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
+            BlockPos pos = context.getClickedPos();
+            Level level = context.getLevel();
+            if (level.isOutsideBuildHeight(pos.above(2))
+                    || !level.getBlockState(pos.above()).canBeReplaced(context)
+                    || !level.getBlockState(pos.above(2)).canBeReplaced(context)) {
+                return null;
+            }
             return super.getStateForPlacement(context).setValue(THIRD, ThirdPart.LOWER);
+        }
+
+        @Override
+        public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+            if (!level.isClientSide()) {
+                level.setBlock(pos.above(), state.setValue(THIRD, ThirdPart.MIDDLE), Block.UPDATE_ALL);
+                level.setBlock(pos.above(2), state.setValue(THIRD, ThirdPart.UPPER), Block.UPDATE_ALL);
+            }
+        }
+
+        @Override
+        public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+            if (!level.isClientSide() && player.isCreative()) {
+                BlockPos base = pos.below(state.getValue(THIRD).ordinal());
+                for (ThirdPart part : ThirdPart.values()) {
+                    BlockPos otherPos = base.above(part.ordinal());
+                    BlockState other = level.getBlockState(otherPos);
+                    if (!otherPos.equals(pos) && other.is(this) && other.getValue(THIRD) == part
+                            && other.getValue(FacingBlock.FACING) == state.getValue(FacingBlock.FACING)) {
+                        level.setBlock(otherPos, Blocks.AIR.defaultBlockState(),
+                                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+                    }
+                }
+            }
+            return super.playerWillDestroy(level, pos, state, player);
+        }
+
+        @Override
+        protected BlockState updateShape(BlockState state, net.minecraft.core.Direction direction, BlockState neighbor,
+                LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+            ThirdPart part = state.getValue(THIRD);
+            if (direction == net.minecraft.core.Direction.UP && part != ThirdPart.UPPER
+                    || direction == net.minecraft.core.Direction.DOWN && part != ThirdPart.LOWER) {
+                int offset = direction.getStepY();
+                if (!neighbor.is(this) || neighbor.getValue(THIRD).ordinal() != part.ordinal() + offset
+                        || neighbor.getValue(FacingBlock.FACING) != state.getValue(FacingBlock.FACING)) {
+                    return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+                }
+            }
+            return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
         }
     }
 
@@ -775,7 +1042,10 @@ public final class JCMBlocks {
         }
     }
 
-    private enum ThirdPart implements StringRepresentable {
+    static final BooleanProperty LEFT = BooleanProperty.create("left");
+    static final EnumProperty<ThirdPart> THIRD = EnumProperty.create("third", ThirdPart.class);
+
+    enum ThirdPart implements StringRepresentable {
         LOWER,
         MIDDLE,
         UPPER;

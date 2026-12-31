@@ -18,8 +18,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.mtr.block.IBlock;
 
 public final class DepartureTimerBlock extends BaseEntityBlock implements EntityBlock {
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -61,12 +61,7 @@ public final class DepartureTimerBlock extends BaseEntityBlock implements Entity
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(FACING)) {
-            case EAST -> Shapes.box(3 / 16D, 0, 2.7 / 16D, 1, 10.7 / 16D, 13.3 / 16D);
-            case SOUTH -> Shapes.box(2.7 / 16D, 0, 3 / 16D, 13.3 / 16D, 10.7 / 16D, 1);
-            case WEST -> Shapes.box(0, 0, 2.7 / 16D, 13 / 16D, 10.7 / 16D, 13.3 / 16D);
-            case NORTH, UP, DOWN -> Shapes.box(2.7 / 16D, 0, 0, 13.3 / 16D, 10.7 / 16D, 13 / 16D);
-        };
+        return IBlock.getVoxelShapeByDirection(2.7, 0, 0, 13.3, 10.7, 13, IBlock.getStatePropertySafe(state, FACING));
     }
 
     @Override

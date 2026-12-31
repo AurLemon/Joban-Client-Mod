@@ -111,7 +111,7 @@ configure(subprojects.findAll {it.name != 'rhino'}) {
 		inputs.property "minecraft_version", rootProject.minecraft_version
 		inputs.property "legacy_unicode", project.lg_unicode
 		inputs.property "mc_door_blockstate", project.door_blockstate
-		inputs.property "condition", merged_mc_version >= 12000 ? "any_of" : "alternative"
+		inputs.property "condition", (merged_mc_version as int) >= 12000 ? "any_of" : "alternative"
 		inputs.property "neoforge_version", rootProject.properties["neoforge_version_1.21.1"]
 		inputs.property "neoforge_min_version", rootProject.properties["neoforge_min_version_1.21.1"]
 		inputs.property "neoforge_mtr_version", rootProject.properties["mtr_version_1.21.1_neoforge"]
@@ -160,9 +160,9 @@ configure(subprojects.findAll {it.name != 'rhino'}) {
 			)
 		}
 
-		filesMatching("**/loot_tables/blocks/*.json") {
+		filesMatching(["**/loot_tables/blocks/*.json", "**/loot_table/blocks/*.json"]) {
 			expand(
-				"condition": merged_mc_version >= 12000 ? "any_of" : "alternative"
+				"condition": (merged_mc_version as int) >= 12000 ? "any_of" : "alternative"
 			)
 		}
 	}
@@ -172,37 +172,13 @@ configure(subprojects.findAll {it.name != 'rhino'}) {
 }
 
 tasks.register("setupFiles") {
-	var sourceModloader = "fabric"
-
+	// NeoForge tracks its own 1.21 assets, including fonts, models and block states.
+	onlyIf { rootProject.minecraft_version != "1.21.1" }
 	doLast {
-		for(var targetModloader : ["forge", "neoforge"]) {
-			if(targetModloader != "neoforge") {
-				delete fileTree("${targetModloader}/src/main/java/com/lx862/jcm/mod")
-				delete fileTree("${targetModloader}/src/main/java/com/lx862/mtrscripting")
-			}
-			delete fileTree("${targetModloader}/src/main/resources/assets")
-			delete fileTree("${targetModloader}/src/main/resources/data")
-
-			if(targetModloader != "neoforge") {
-				copy {
-					from "${sourceModloader}/src/main/java/com/lx862/jcm/mod"
-					into "${targetModloader}/src/main/java/com/lx862/jcm/mod"
-				}
-
-				copy {
-					from "${sourceModloader}/src/main/java/com/lx862/mtrscripting"
-					into "${targetModloader}/src/main/java/com/lx862/mtrscripting"
-				}
-			}
-
-			copy {
-				from "${sourceModloader}/src/main/resources/assets"
-				into "${targetModloader}/src/main/resources/assets"
-			}
-
-			copy {
-				from "${sourceModloader}/src/main/resources/data"
-				into "${targetModloader}/src/main/resources/data"
+		["java/com/lx862/jcm/mod", "java/com/lx862/mtrscripting", "resources/assets", "resources/data"].each { path ->
+			sync {
+				from "fabric/src/main/${path}"
+				into "forge/src/main/${path}"
 			}
 		}
 	}

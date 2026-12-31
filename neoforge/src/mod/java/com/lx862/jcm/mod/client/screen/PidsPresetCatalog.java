@@ -53,7 +53,7 @@ public final class PidsPresetCatalog {
         try {
             List<String> jsonEntries = readResourceStack();
             if (jsonEntries.isEmpty()) {
-                jsonEntries.add(readFallbackResource());
+                jsonEntries = List.of(readFallbackResource());
             }
 
             return PidsPresetMetadataParser.parseAll(jsonEntries).stream().map(PidsPresetCatalog::fromMetadata).toList();

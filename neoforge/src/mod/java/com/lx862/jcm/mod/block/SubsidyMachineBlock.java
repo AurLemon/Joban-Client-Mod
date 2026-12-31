@@ -33,7 +33,6 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.mtr.block.IBlock;
 import org.mtr.data.TicketSystem;
@@ -41,7 +40,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class SubsidyMachineBlock extends BaseEntityBlock implements EntityBlock {
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final VoxelShape NORTH_SHAPE = Shapes.box(4 / 16D, 1.25 / 16D, 0, 12 / 16D, 14.75 / 16D, 2 / 16D);
     private static final Map<UUID, Long> LAST_USE_TICKS = new HashMap<>();
 
     public SubsidyMachineBlock(BlockBehaviour.Properties properties) {
@@ -81,12 +79,7 @@ public final class SubsidyMachineBlock extends BaseEntityBlock implements Entity
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(FACING)) {
-            case EAST -> Shapes.box(14 / 16D, 1.25 / 16D, 4 / 16D, 1, 14.75 / 16D, 12 / 16D);
-            case SOUTH -> Shapes.box(4 / 16D, 1.25 / 16D, 14 / 16D, 12 / 16D, 14.75 / 16D, 1);
-            case WEST -> Shapes.box(0, 1.25 / 16D, 4 / 16D, 2 / 16D, 14.75 / 16D, 12 / 16D);
-            case NORTH, UP, DOWN -> NORTH_SHAPE;
-        };
+        return IBlock.getVoxelShapeByDirection(4, 1.25, 0, 12, 14.75, 2, IBlock.getStatePropertySafe(state, FACING));
     }
 
     @Override
