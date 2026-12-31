@@ -8,7 +8,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class BackgroundWorkerJS {
-    private ExecutorService workerThread = Executors.newFixedThreadPool(1);
+    private ExecutorService workerThread = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("JCM Background").factory());
 
     @ApiInternal
     public BackgroundWorkerJS() {
@@ -31,6 +31,6 @@ public class BackgroundWorkerJS {
     @ApiInternal
     public void reset() {
         workerThread.shutdownNow();
-        workerThread = Executors.newFixedThreadPool(1);
+        workerThread = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("JCM Background").factory());
     }
 }

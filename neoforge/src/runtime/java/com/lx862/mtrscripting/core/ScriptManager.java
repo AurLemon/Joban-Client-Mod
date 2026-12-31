@@ -99,9 +99,9 @@ public class ScriptManager implements ScriptExecutionHost {
      */
     private void addBuiltInTypes(String contextName, Context cx, Scriptable scope) throws RuntimeException {
         try {
-            scope.put("include", scope, new NativeJavaMethod(ScriptResourceFacade.class.getMethod("includeScript", Object.class), "includeScript"));
-            scope.put("print", scope, new NativeJavaMethod(ScriptResourceFacade.class.getMethod("print", Object[].class), "print"));
-            scope.put("Resources", scope, new NativeJavaClass(scope, ScriptResourceFacade.class));
+            scope.put("include", scope, new NativeJavaMethod(com.lx862.mtrscripting.core.util.ScriptResourceUtil.class.getMethod("includeScript", Object.class), "includeScript"));
+            scope.put("print", scope, new NativeJavaMethod(com.lx862.mtrscripting.core.util.ScriptResourceUtil.class.getMethod("print", Object[].class), "print"));
+            scope.put("Resources", scope, new NativeJavaClass(scope, com.lx862.mtrscripting.core.util.ScriptResourceUtil.class));
             addNativeJavaClass(scope, "GraphicsTexture", "com.lx862.mtrscripting.core.util.GraphicsTexture");
             scope.put("console", scope, new NativeJavaObject(scope, ScriptResourceFacade.newConsole(), com.lx862.mtrscripting.lib.org.mozilla.javascript.lc.type.TypeInfo.OBJECT));
             scope.put("BackgroundWorker", scope, new NativeJavaObject(scope, backgroundWorker, com.lx862.mtrscripting.lib.org.mozilla.javascript.lc.type.TypeInfo.OBJECT));

@@ -1,4 +1,12 @@
 {
+	"gui.jsblock.map.gradient": "Gradient",
+	"gui.jsblock.config.listview.title.dashboard_tooltips": "Dashboard tooltips",
+	"gui.jsblock.map.platform": "Platform %s (dwell %s s)",
+	"gui.jsblock.map.hidden": " (hidden)",
+	"gui.jsblock.map.siding": "Siding %s (%s m)",
+	"gui.jsblock.map.cars": "%s cars (%s m)",
+	"gui.jsblock.map.limit": "Vehicle limit %s",
+	"gui.jsblock.map.manual": "Manual operation",
 	"block.jsblock.apg_door_drl": "APG (Disneyland Resorts Line Variants)",
 	"block.jsblock.apg_glass_drl": "APG (Disneyland Resorts Line Variants)",
 	"block.jsblock.apg_glass_end_drl": "APG (Disneyland Resorts Line Variants)",

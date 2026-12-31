@@ -15,8 +15,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 @SuppressWarnings("unused")
 public class EyeCandyScriptContext extends MTRScriptContext {
     private final EyecandyEvents events;
-    private VoxelShapeWrapper outlineShape;
-    private VoxelShapeWrapper collisionShape;
+    private volatile VoxelShapeWrapper outlineShape;
+    private volatile VoxelShapeWrapper collisionShape;
     protected final ScriptSoundManager soundManager;
     protected final ScriptRenderManager renderManager;
 
@@ -66,7 +66,7 @@ public class EyeCandyScriptContext extends MTRScriptContext {
     }
 
     public void setCollisionShape(VoxelShapeWrapper voxelShapeWrapper) {
-        if (voxelShapeWrapper.impl().bounds().maxY > 1.5) {
+        if (!voxelShapeWrapper.impl().isEmpty() && voxelShapeWrapper.impl().bounds().maxY > 1.5) {
             throw new IllegalStateException("Collision shape must not be larger than 1.5 blocks (24 unit)!");
         }
         collisionShape = voxelShapeWrapper;

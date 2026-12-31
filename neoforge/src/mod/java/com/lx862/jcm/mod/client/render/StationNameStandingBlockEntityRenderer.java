@@ -20,6 +20,7 @@ public final class StationNameStandingBlockEntityRenderer implements BlockEntity
 
     @Override
     public void render(StationNameStandingBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.disableRendering.value()) return;
         String stationName = resolveNearestStationName(blockEntity.getBlockPos());
         if (stationName == null) {
             stationName = "Untitled";

@@ -18,12 +18,18 @@ import org.slf4j.LoggerFactory;
 public final class MainNeoForge {
     private static final Logger LOGGER = LoggerFactory.getLogger(Constants.MOD_NAME);
 
-    public MainNeoForge(IEventBus modEventBus) {
+    public MainNeoForge(IEventBus modEventBus, net.neoforged.fml.ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,
+                com.lx862.jcm.mod.config.JCMServerConfig.SPEC, "jsblock/server.toml");
         JCMBlocks.register(modEventBus);
         JCMItems.register(modEventBus);
         JCMBlockEntities.register(modEventBus);
         JCMCreativeTabs.register(modEventBus);
         modEventBus.register(NeoForgeNetworking.class);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent event) -> {
+            com.lx862.jcm.mod.block.FareSaverBlock.clearServerState();
+            com.lx862.jcm.mod.block.SubsidyMachineBlock.clearServerState();
+        });
         modEventBus.register(JCMGameTests.class);
         NeoForge.EVENT_BUS.addListener(JCMSmokeServerHooks::onServerStarting);
         NeoForge.EVENT_BUS.addListener(JCMSmokeServerHooks::onServerStarted);

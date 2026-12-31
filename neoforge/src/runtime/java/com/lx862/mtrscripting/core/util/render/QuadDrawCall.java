@@ -129,15 +129,17 @@ public class QuadDrawCall extends RenderDrawCall<QuadDrawCall> {
         super.run(world, storedMatrixTransformations, facing, light);
 
         MainRenderer.scheduleRender(textureId, false, renderType, (poseStack, vertexConsumer, offset) -> {
-            poseStack.pushPose();
             storedMatrixTransformations.transform(poseStack, offset);
-            poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-180));
+            try {
+                poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-180));
 
-            boolean renderTypeIsInterior = this.renderType == QueuedRenderLayer.INTERIOR || this.renderType == QueuedRenderLayer.INTERIOR_TRANSLUCENT;
-            int finalLight = renderTypeIsInterior ? IGui.MAX_LIGHT_INTERIOR : light;
-            Direction normalDirection = this.normalOverride != null ? this.normalOverride : facing;
-            emitQuad(poseStack, vertexConsumer, normalDirection, finalLight);
-            poseStack.popPose();
+                boolean renderTypeIsInterior = this.renderType == QueuedRenderLayer.INTERIOR || this.renderType == QueuedRenderLayer.INTERIOR_TRANSLUCENT;
+                int finalLight = renderTypeIsInterior ? IGui.MAX_LIGHT_INTERIOR : light;
+                Direction normalDirection = this.normalOverride != null ? this.normalOverride : facing;
+                emitQuad(poseStack, vertexConsumer, normalDirection, finalLight);
+            } finally {
+                poseStack.popPose();
+            }
         });
     }
 

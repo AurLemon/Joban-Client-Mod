@@ -21,6 +21,7 @@ public final class KCRStationNameSignBlockEntityRenderer implements BlockEntityR
 
     @Override
     public void render(KCRStationNameSignBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.disableRendering.value()) return;
         String stationName = resolveNearestStationName(blockEntity.getBlockPos());
         if (stationName == null) {
             stationName = "Untitled";

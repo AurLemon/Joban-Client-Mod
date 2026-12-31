@@ -31,8 +31,8 @@ public class ParsedScript implements ScriptRuntimeHandle {
     private final ScriptExecutionTimer timing;
     private final ExecutorService executorService;
     private final List<ScriptContent> scriptContents;
-    private Exception capturedScriptException = null;
-    private long lastFailedTime = -1;
+    private volatile Exception capturedScriptException = null;
+    private volatile long lastFailedTime = -1;
 
     public ParsedScript(ScriptExecutionHost scriptManager, String displayName, String contextName, List<ScriptContent> scriptContents) throws NoSuchMethodException {
         this.displayName = displayName;
@@ -113,7 +113,7 @@ public class ParsedScript implements ScriptRuntimeHandle {
             instance.scriptTask = invokeFunctions(instance, renderFunctions, finishCallback);
         } else {
             instance.scriptTask = invokeCreateFunctions(instance, finishCallback);
-            instance.setCreateFunctionInvoked();
+            if (instance.scriptTask != null) instance.setCreateFunctionInvoked();
         }
     }
 
@@ -122,12 +122,14 @@ public class ParsedScript implements ScriptRuntimeHandle {
     }
 
     public Future<?> invokeFunctions(ScriptInstance<?> scriptInstance, List<Function> functions, Runnable finishExecutionCallback) {
-        if(duringFailCooldown()) {
+        boolean disposing = functions == disposeFunctions;
+        if (!disposing && duringFailCooldown()) {
             return null;
         }
 
+        var wrapper = scriptInstance.getWrapperObject();
         return scriptManager.submitScriptTask(executorService, () -> {
-            if(duringFailCooldown()) return;
+            if (!disposing && duringFailCooldown()) return;
 
             timing.prepareForScript(scriptInstance);
             try {
@@ -140,14 +142,14 @@ public class ParsedScript implements ScriptRuntimeHandle {
                     func.call(cx, scope, scope, new Object[] {
                         scriptInstance.getContextObject(),
                         scriptInstance.getOrCreateStateObject(cx, scope),
-                        scriptInstance.getWrapperObject()
+                        wrapper
                     });
                 }
                 scriptInstance.setLastExecutionDurationMs(System.nanoTime() - startTime);
             } catch (Exception e) {
                 scriptManager.getLogger().error("[MTR Scripting via JCM] Error executing script {}!", displayName, e);
-                lastFailedTime = System.currentTimeMillis();
                 capturedScriptException = e;
+                lastFailedTime = System.currentTimeMillis();
             } finally {
                 Context.exit();
             }

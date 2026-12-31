@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class PidsPresetMetadataParser {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(PidsPresetMetadataParser.class);
     private static final String LEGACY_SCRIPT_FILES_KEY = "scriptFiles";
     private static final String MTR4_SCRIPT_FILES_KEY = "scriptLocations";
     private static final String LEGACY_SCRIPT_TEXTS_KEY = "scriptTexts";
@@ -25,16 +26,34 @@ public final class PidsPresetMetadataParser {
         Map<String, PidsPresetMetadata> presetsById = new LinkedHashMap<>();
 
         for (String jsonEntry : jsonEntries) {
-            JsonObject rootObject = JsonParser.parseString(jsonEntry).getAsJsonObject();
-            JsonArray presetArray = rootObject.getAsJsonArray("pids_images");
-            if (presetArray == null) {
+            JsonArray presetArray;
+            try {
+                presetArray = JsonParser.parseString(jsonEntry).getAsJsonObject().getAsJsonArray("pids_images");
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Ignoring malformed PIDS resource", exception);
                 continue;
             }
+            if (presetArray == null) continue;
 
-            presetArray.forEach(element -> {
-                PidsPresetMetadata preset = parsePreset(element.getAsJsonObject());
-                presetsById.put(preset.id(), preset);
-            });
+            for (var element : presetArray) {
+                try {
+                    JsonObject object = element.getAsJsonObject();
+                    PidsPresetMetadata preset = parsePreset(object);
+                    if (preset.id().isBlank()) throw new IllegalArgumentException("Blank preset ID");
+                    PidsPresetCatalog.TextOverflowMode.valueOf(preset.textOverflowMode());
+                    net.minecraft.resources.ResourceLocation.parse(preset.font());
+                    if (!preset.scripted() && preset.background() == null) throw new IllegalArgumentException("Missing PIDS background");
+                    if (preset.background() != null) net.minecraft.resources.ResourceLocation.parse(preset.background());
+                    if (preset.thumbnail() != null) net.minecraft.resources.ResourceLocation.parse(preset.thumbnail());
+                    if (object.has("builtin") && object.get("builtin").getAsBoolean()) {
+                        presetsById.put(preset.id(), preset);
+                    } else if (presetsById.putIfAbsent(preset.id(), preset) != null) {
+                        LOGGER.warn("Ignoring duplicate custom PIDS preset {}", preset.id());
+                    }
+                } catch (RuntimeException exception) {
+                    LOGGER.warn("Ignoring malformed PIDS preset", exception);
+                }
+            }
         }
 
         return new ArrayList<>(presetsById.values());
@@ -56,6 +75,9 @@ public final class PidsPresetMetadataParser {
         List<String> scriptFiles = new ArrayList<>();
         List<String> scriptTexts = new ArrayList<>();
         readScriptFiles(presetObject, scriptFiles);
+        if (scripted && presetObject.has("scriptInput")) {
+            scriptTexts.add("const SCRIPT_INPUT = " + presetObject.get("scriptInput") + ";");
+        }
         readScriptTexts(presetObject, scriptTexts);
         String textOverflowMode = presetObject.has("textOverflowMode") ? presetObject.get("textOverflowMode").getAsString() : "STRETCH";
         String font = presetObject.has("fonts") ? presetObject.get("fonts").getAsString() : "mtr:mtr";

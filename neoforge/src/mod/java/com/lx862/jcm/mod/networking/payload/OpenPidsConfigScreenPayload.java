@@ -55,19 +55,19 @@ public record OpenPidsConfigScreenPayload(
     private static OpenPidsConfigScreenPayload read(RegistryFriendlyByteBuf buffer) {
         BlockPos blockPos = buffer.readBlockPos();
         String pidsType = buffer.readUtf();
-        String[] customMessages = new String[buffer.readVarInt()];
+        String[] customMessages = new String[PayloadCounts.rows(buffer)];
         for (int i = 0; i < customMessages.length; i++) {
             customMessages[i] = buffer.readUtf();
         }
 
-        boolean[] rowHidden = new boolean[buffer.readVarInt()];
+        boolean[] rowHidden = new boolean[PayloadCounts.rows(buffer)];
         for (int i = 0; i < rowHidden.length; i++) {
             rowHidden[i] = buffer.readBoolean();
         }
 
         boolean hidePlatformNumber = buffer.readBoolean();
         String presetId = buffer.readUtf();
-        long[] platformIds = new long[buffer.readVarInt()];
+        long[] platformIds = new long[PayloadCounts.read(buffer)];
         for (int i = 0; i < platformIds.length; i++) {
             platformIds[i] = buffer.readVarLong();
         }

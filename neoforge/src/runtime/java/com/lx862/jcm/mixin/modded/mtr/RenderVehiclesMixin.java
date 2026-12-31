@@ -42,8 +42,10 @@ public class RenderVehiclesMixin {
         if (!MTRContentScripting.isReady()) {
             return;
         }
+        com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleVisibility.beginFrame();
         for(VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
             ObjectImmutableList<VehicleCar> cars = vehicle.vehicleExtraData.immutableVehicleCars;
+            if (cars.isEmpty()) continue;
             Object2ObjectOpenHashMap<String, ParsedScript> scriptsInVehicle = new Object2ObjectOpenHashMap<>();
 
             for (VehicleCar vehicleCar : cars) {
@@ -53,6 +55,9 @@ public class RenderVehiclesMixin {
                 scriptsInVehicle.put(scriptEntryId, script);
             }
 
+            if (scriptsInVehicle.isEmpty()) continue;
+            var positions = vehicle.getSmoothedVehicleCarsAndPositions(0);
+            if (positions.size() != cars.size() || positions.stream().anyMatch(pair -> pair.right().isEmpty())) continue;
             for(Map.Entry<String, ParsedScript> scriptEntry : scriptsInVehicle.entrySet()) {
                 String scriptEntryId = scriptEntry.getKey();
                 List<Integer> carsForScripts = new ArrayList<>();

@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.lang.reflect.Method;
+import com.lx862.jcm.mixin.modded.mtr.VehicleSchemaAccessor;
 import java.util.stream.Collectors;
 
 public class VehicleWrapper {
@@ -30,13 +30,13 @@ public class VehicleWrapper {
     protected final ObjectArrayList<PositionAndRotation> posAndRotations;
     public final boolean[] doorLeftOpen;
     public final boolean[] doorRightOpen;
-    private final boolean anyVehicleCarVisible;
+    private final java.util.BitSet renderedCars;
 
     public VehicleWrapper(VehicleDataFetchMode dataFetchMode, VehicleExtension vehicleExtension) {
         this.vehicleExtension = vehicleExtension;
         this.doorLeftOpen = new boolean[getCarCount()];
         this.doorRightOpen = new boolean[getCarCount()];
-        this.anyVehicleCarVisible = true;
+        this.renderedCars = VehicleVisibility.snapshot(vehicleExtension.getId());
         posAndRotations = vehicleExtension.getSmoothedVehicleCarsAndPositions(0).stream()
                 .map(vehicleCarAndPosition -> {
                     final ObjectArrayList<PositionAndRotation> bogiePositions = vehicleCarAndPosition.right()
@@ -52,7 +52,7 @@ public class VehicleWrapper {
                 })
                 .collect(Collectors.toCollection(ObjectArrayList::new));
 
-        for(int i = 0; i < getCarCount(); i++) {
+        for(int i = 0; i < Math.min(getCarCount(), posAndRotations.size()); i++) {
             PositionAndRotation posAndRotation = posAndRotations.get(i);
             double halfWidth = getWidth(i) / 2;
             double halfLength = getLength(i) / 2;
@@ -69,33 +69,23 @@ public class VehicleWrapper {
     }
 
     public List<Stop> getThisRouteStops() {
-        long routeId = getThisRouteId();
-        List<Stop> routeStops = getRouteStops(routeId);
-        if (!routeStops.isEmpty()) {
-            return routeStops;
-        }
-
-        long fallbackRouteId = vehicleExtension.vehicleExtraData.getThisRouteId();
-        if (fallbackRouteId != routeId) {
-            return getRouteStops(fallbackRouteId);
-        }
-
-        return List.of();
+        int run = currentRun();
+        return run < 0 ? List.of() : stopsData.runs.get(run);
     }
 
     public List<Stop> getNextRouteStops() {
-        long thisRouteId = getThisRouteId();
-        int routeIndex = stopsData.routeToRun.indexOf(thisRouteId);
-        if (routeIndex < 0) {
-            long fallbackRouteId = vehicleExtension.vehicleExtraData.getThisRouteId();
-            routeIndex = stopsData.routeToRun.indexOf(fallbackRouteId);
-            if (routeIndex < 0) {
-                return List.of();
-            }
+        int run = currentRun();
+        return run < 0 || run + 1 >= stopsData.runs.size() ? List.of() : stopsData.runs.get(run + 1);
+    }
+
+    private int currentRun() {
+        List<Stop> stops = getStops();
+        if (!stops.isEmpty()) {
+            int index = Math.clamp(getNextStopIndex(stops), 0, stops.size() - 1);
+            Integer run = stopsData.runByStop.get(stops.get(index));
+            if (run != null && (isStopsDataFetched() || stopsData.routeToRun.getLong(run) == getThisRouteId())) return run;
         }
-        int nextRouteIndex = routeIndex+1;
-        if(nextRouteIndex >= stopsData.routeToRun.size()) return List.of();
-        return getRouteStops(stopsData.routeToRun.getLong(nextRouteIndex));
+        return stopsData.routeToRun.indexOf(getThisRouteId());
     }
 
     public int getNextStopIndex(List<Stop> stops) {
@@ -272,6 +262,20 @@ public class VehicleWrapper {
         public final ObjectArrayList<Stop> allStopsNextRoute;
         public final Long2ObjectOpenHashMap<List<Stop>> routeStops;
         public final LongArrayList routeToRun;
+        // A depot may run A, B, A. Keep the two A trips separate even when they share a platform.
+        private final List<List<Stop>> runs = new ArrayList<>();
+        private final java.util.IdentityHashMap<Stop, Integer> runByStop = new java.util.IdentityHashMap<>();
+
+        void beginRun(long routeId) {
+            routeToRun.add(routeId);
+            runs.add(new ArrayList<>());
+        }
+
+        void recordStop(long routeId, Stop stop) {
+            runByStop.put(stop, runs.size() - 1);
+            runs.getLast().add(stop);
+            routeStops.computeIfAbsent(routeId, ignored -> new ArrayList<>()).add(stop);
+        }
         public final Siding siding;
         public boolean isFullData;
 
@@ -313,7 +317,7 @@ public class VehicleWrapper {
 
             long lastPlatformId = 0;
             for(SimplifiedRoute route : allRoutes) {
-                stopsData.routeToRun.add(route.getId());
+                stopsData.beginRun(route.getId());
 
                 List<SimplifiedRoutePlatform> routePlatforms = route.getPlatforms();
                 if (routePlatforms.isEmpty()) {
@@ -357,7 +361,7 @@ public class VehicleWrapper {
                                 prevStop.reverseAtPlatform = true;
                                 prevStop.isRouteSwitchoverStop = true;
                             });
-                    stopsData.routeStops.computeIfAbsent(route.getId(), (k) -> new ArrayList<>()).add(thisStop);
+                    stopsData.recordStop(route.getId(), thisStop);
                     lastPlatformId = routePlatform.getPlatformId();
                 }
             }
@@ -445,10 +449,13 @@ public class VehicleWrapper {
 
     /* Start getters */
     public boolean isRendered() {
-        return anyVehicleCarVisible;
+        return !renderedCars.isEmpty();
     }
     public boolean isCarRendered(int... cars) {
-        return cars.length > 0;
+        for (int car : cars) {
+            if (car >= 0 && renderedCars.get(car)) return true;
+        }
+        return false;
     }
     public boolean isClientPlayerRiding() {
         return VehicleRidingMovement.isRiding(vehicleExtension.getId());
@@ -463,7 +470,7 @@ public class VehicleWrapper {
         return this.stopsData.siding;
     }
     public @ValueNullable String getVehicleId(int carIndex) {
-        if(carIndex >= vehicleExtension.vehicleExtraData.immutableVehicleCars.size()) return null;
+        if(carIndex < 0 || carIndex >= vehicleExtension.vehicleExtraData.immutableVehicleCars.size()) return null;
         return vehicleExtension.vehicleExtraData.immutableVehicleCars.get(carIndex).getVehicleId();
     }
     public double getLength(int carIndex) {
@@ -498,7 +505,7 @@ public class VehicleWrapper {
         return vehicleExtension.vehicleExtraData.immutablePath;
     }
     public double getRailProgress() {
-        return invokeVehicleNumber("getRailProgress").doubleValue();
+        return ((VehicleSchemaAccessor) vehicleExtension).getRailProgress();
     }
     public double getRailProgress(int car) {
         double progress = getRailProgress();
@@ -545,7 +552,7 @@ public class VehicleWrapper {
     }
     public long getTotalDwellTime() {
         int railIndex = getRailIndex(getRailProgress(), true);
-        if(railIndex < vehicleExtension.vehicleExtraData.immutablePath.size()) {
+        if(railIndex >= 0 && railIndex < vehicleExtension.vehicleExtraData.immutablePath.size()) {
             PathData path = vehicleExtension.vehicleExtraData.immutablePath.get(railIndex);
             if(path != null) {
                 return path.getDwellTime();
@@ -555,18 +562,6 @@ public class VehicleWrapper {
     }
     /** NOTE: Elapsed Dwell Time is not counted on the client-side, it purely relies on the synced value from the server, which isn't real-time. */
     public long getElapsedDwellTime() {
-        return invokeVehicleNumber("getElapsedDwellTime").longValue();
-    }
-
-    private Number invokeVehicleNumber(String methodName) {
-        try {
-            Method method = vehicleExtension.getClass().getMethod(methodName);
-            Object value = method.invoke(vehicleExtension);
-            if (value instanceof Number number) {
-                return number;
-            }
-        } catch (ReflectiveOperationException ignored) {
-        }
-        return 0;
+        return ((VehicleSchemaAccessor) vehicleExtension).getElapsedDwellTime();
     }
 }

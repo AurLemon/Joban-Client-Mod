@@ -16,7 +16,7 @@ public final class SoundLooperPayloadHandler {
             return;
         }
 
-        if (!SubsidyMachinePayloadHandler.canConfigure(player)) {
+        if (!SubsidyMachinePayloadHandler.canConfigure(player, payload.blockPos())) {
             return;
         }
 

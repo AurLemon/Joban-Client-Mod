@@ -10,8 +10,8 @@ import java.util.Objects;
 
 public class EyeCandyScriptInstance extends ScriptInstance<EyecandyBlockEntityWrapper> {
     private final EyecandyBlockEntityWrapper blockEntity;
-    private ScriptRenderManager renderManager;
-    private ScriptSoundManager soundManager;
+    private volatile ScriptRenderManager renderManager;
+    private final ScriptSoundManager soundManager;
 
     public EyeCandyScriptInstance(EyeCandyScriptContext context, EyecandyBlockEntityWrapper blockEntity, ParsedScript script) {
         super(context, script);
@@ -25,7 +25,7 @@ public class EyeCandyScriptInstance extends ScriptInstance<EyecandyBlockEntityWr
     }
 
     public void updateSound(ScriptSoundManager soundManager) {
-        this.soundManager = soundManager.copy();
+        this.soundManager.addCallsFrom(soundManager);
     }
 
     public ScriptSoundManager getSoundManager() {

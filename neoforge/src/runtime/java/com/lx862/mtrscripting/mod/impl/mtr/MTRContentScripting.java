@@ -21,7 +21,7 @@ public class MTRContentScripting {
 
     static {
         for(int i = 0; i < EXECUTOR_AMOUNT; i++) {
-            scriptExecutors.add(Executors.newFixedThreadPool(1));
+            scriptExecutors.add(Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("JCM Script " + i).factory()));
         }
     }
 
@@ -57,8 +57,15 @@ public class MTRContentScripting {
 
         scriptManager.parseScriptEvent.register((contextName, context, scriptable) -> ScriptAddonRegistrar.registerMtrBindings(scriptable));
 
+        scriptManager.getClassShutter().allowClass(ClassRule.parse("net.minecraft.resources.ResourceLocation"));
+        for (String type : List.of("PIDSComponent", "PIDSWrapper", "PIDSScriptContext", "PIDSDrawCall", "TextWrapper", "TextureWrapper")) {
+            scriptManager.getClassShutter().allowClass(ClassRule.parse("com.lx862.jcm.mod.scripting.pids." + type));
+        }
+        scriptManager.parseScriptEvent.register((name, context, scope) -> {
+            if ("pids".equals(name)) ScriptAddonRegistrar.registerPidsBindings(scope);
+        });
+
         MTRScriptingAPI.registerAddonVersion("mtr", mtrModVersion);
-        registerDebugSource();
     }
 
     public static ScriptManager getScriptManager() {
@@ -110,13 +117,5 @@ public class MTRContentScripting {
             runtimeAvailable = false;
         }
         return runtimeAvailable;
-    }
-
-    private static void registerDebugSource() {
-        try {
-            Class<?> overlayClass = Class.forName("com.lx862.mtrscripting.mod.gui.MTRScriptDebugOverlay");
-            overlayClass.getMethod("registerDebugSource", String.class, ScriptManager.class).invoke(null, "MTR", scriptManager);
-        } catch (ReflectiveOperationException ignored) {
-        }
     }
 }

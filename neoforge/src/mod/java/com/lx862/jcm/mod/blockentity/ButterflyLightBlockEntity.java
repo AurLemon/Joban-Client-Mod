@@ -15,6 +15,16 @@ public final class ButterflyLightBlockEntity extends BlockEntity {
     }
 
     @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("seconds_to_blink", startBlinkingSeconds);
@@ -23,7 +33,7 @@ public final class ButterflyLightBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        startBlinkingSeconds = tag.getInt("seconds_to_blink");
+        startBlinkingSeconds = tag.contains("seconds_to_blink") ? tag.getInt("seconds_to_blink") : 10;
     }
 
     public int getStartBlinkingSeconds() {
@@ -33,5 +43,9 @@ public final class ButterflyLightBlockEntity extends BlockEntity {
     public void setData(int startBlinkingSeconds) {
         this.startBlinkingSeconds = startBlinkingSeconds;
         setChanged();
+        if (level != null && !level.isClientSide()) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
     }
 }

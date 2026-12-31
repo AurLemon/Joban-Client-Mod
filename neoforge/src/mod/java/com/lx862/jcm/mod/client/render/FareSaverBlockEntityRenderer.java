@@ -22,6 +22,7 @@ public final class FareSaverBlockEntityRenderer implements BlockEntityRenderer<F
 
     @Override
     public void render(FareSaverBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.disableRendering.value()) return;
         BlockState state = blockEntity.getBlockState();
         if (state.hasProperty(IBlock.THIRD) && state.getValue(IBlock.THIRD) != IBlock.EnumThird.UPPER) {
             return;

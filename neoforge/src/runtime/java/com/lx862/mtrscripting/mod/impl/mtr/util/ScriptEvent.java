@@ -12,20 +12,20 @@ public class ScriptEvent<T> {
     }
 
     @ApiInternal
-    public void trigger(T object) {
+    public synchronized void trigger(T object) {
         stateTracker.setState(object);
     }
 
-    public boolean occurred() {
+    public synchronized boolean occurred() {
         return stateTracker.stateNowFirst() && stateTracker.stateNow() != null;
     }
 
-    public @ValueNullable T detail() {
+    public synchronized @ValueNullable T detail() {
         return (T)stateTracker.stateNow();
     }
 
     @ApiInternal
-    public void reset() {
+    public synchronized void reset() {
         stateTracker.setState(null);
     }
 }

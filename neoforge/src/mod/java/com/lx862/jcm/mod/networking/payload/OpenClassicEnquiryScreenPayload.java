@@ -40,7 +40,7 @@ public record OpenClassicEnquiryScreenPayload(BlockPos blockPos, List<Transactio
     private static OpenClassicEnquiryScreenPayload read(RegistryFriendlyByteBuf buffer) {
         BlockPos blockPos = buffer.readBlockPos();
         int remainingBalance = buffer.readVarInt();
-        int size = buffer.readVarInt();
+        int size = PayloadCounts.read(buffer);
         List<TransactionEntry> entries = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             entries.add(new TransactionEntry(buffer.readUtf(), buffer.readLong(), buffer.readLong()));

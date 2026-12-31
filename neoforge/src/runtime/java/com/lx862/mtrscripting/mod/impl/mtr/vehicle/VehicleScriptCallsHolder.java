@@ -4,7 +4,7 @@ import com.lx862.mtrscripting.core.annotation.ApiInternal;
 import com.lx862.mtrscripting.core.util.render.ScriptRenderManager;
 import com.lx862.mtrscripting.core.util.sound.ScriptSoundManager;
 
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -15,9 +15,9 @@ public class VehicleScriptCallsHolder {
     public final Map<Integer, ScriptSoundManager> carSoundManagers;
 
     private VehicleScriptCallsHolder() {
-        this.carRenderManagers = new HashMap<>();
-        this.carBogieRenderers = new HashMap<>();
-        this.carSoundManagers = new HashMap<>();
+        this.carRenderManagers = new ConcurrentHashMap<>();
+        this.carBogieRenderers = new ConcurrentHashMap<>();
+        this.carSoundManagers = new ConcurrentHashMap<>();
     }
 
     /**
@@ -47,16 +47,8 @@ public class VehicleScriptCallsHolder {
             committer.carBogieRenderers.forEach((carIndex, renderManagers) -> {
                 Captured.this.carBogieRenderers.put(carIndex, renderManagers.stream().map(ScriptRenderManager::copy).toList());
             });
-            committer.carSoundManagers.forEach((carIndex, sm) -> {
-                if(!Captured.this.carSoundManagers.containsKey(carIndex)) {
-                    Captured.this.carSoundManagers.put(carIndex, sm.copy());
-                } else {
-                    // HACK: We use different injection point for commiting and initiating vehicle script execution.
-                    // Sometimes the script would be executed multiple times without committing, resulting in previous unexecuted sound calls being dropped.
-                    // Should look into it at some point, though for now let's just keep a list of all historic sound calls.
-                    Captured.this.carSoundManagers.get(carIndex).addCallsFrom(sm.copy());
-                }
-            });
+            committer.carSoundManagers.forEach((index, sounds) ->
+                    carSoundManagers.computeIfAbsent(index, ignored -> new ScriptSoundManager()).addCallsFrom(sounds));
         }
     }
 }

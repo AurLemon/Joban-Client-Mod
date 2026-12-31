@@ -8,15 +8,14 @@ import com.lx862.mtrscripting.mod.impl.mtr.MTRDatasetHolder;
 import org.mtr.core.data.*;
 import org.mtr.client.MinecraftClientData;
 import org.mtr.data.VehicleExtension;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import com.lx862.jcm.mod.networking.NeoForgeNetworking;
+import com.lx862.jcm.mod.networking.payload.RequestStopsDataPayload;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 
 /**
  * A custom place to store MTR data requested by scripts
@@ -27,8 +26,8 @@ public class VehicleDataCache {
     private static final VehicleStopsRequestTracker vehicleStopsCache = new VehicleStopsRequestTracker();
 
     /* Data transfer counter to diagnose network usage in Debug Overlay */
-    public static long stopsDataByteCounter;
-    public static long mtrDataByteCounter;
+    public static volatile long stopsDataByteCounter;
+    public static volatile long mtrDataByteCounter;
 
     /**
      * Sends a Minecraft packet to request the full stops data from the specified vehicle.
@@ -42,22 +41,7 @@ public class VehicleDataCache {
         }
 
         vehicleStopsCache.markPending(vehicleId, sidingId);
-        sendStopsDataRequest(vehicleId, sidingId);
-    }
-
-    private static void sendStopsDataRequest(long vehicleId, long sidingId) {
-        try {
-            Class<?> payloadClass = Class.forName("com.lx862.jcm.mod.networking.payload.RequestStopsDataPayload");
-            Constructor<?> payloadConstructor = payloadClass.getConstructor(long.class, long.class);
-            Object payload = payloadConstructor.newInstance(vehicleId, sidingId);
-
-            Class<?> networkingClass = Class.forName("com.lx862.jcm.mod.networking.NeoForgeNetworking");
-            Method sendToServerMethod = networkingClass.getMethod("sendToServer", CustomPacketPayload.class);
-            sendToServerMethod.invoke(null, payload);
-        } catch (ReflectiveOperationException ignored) {
-            // The isolated main source-set compile excludes the old networking package.
-            // At runtime this method is only useful when that bridge is present.
-        }
+        NeoForgeNetworking.sendToServer(new RequestStopsDataPayload(vehicleId, sidingId));
     }
 
     public static VehicleWrapper.StopsData buildVehicleStopsData(VehicleExtension vehicleExtension) {
@@ -73,7 +57,7 @@ public class VehicleDataCache {
             long routeId = routeStopsData.routeId;
             SimplifiedRoute route = VehicleDataCache.mtrData.routeIdMap.get(routeId);
             readiness.require(route != null);
-            stopsData.routeToRun.add(routeId);
+            stopsData.beginRun(routeId);
 
             if (routeStopsData.stops.isEmpty()) {
                 continue;
@@ -125,7 +109,7 @@ public class VehicleDataCache {
                             prevStop.reverseAtPlatform = true;
                             prevStop.isRouteSwitchoverStop = true;
                         });
-                stopsData.routeStops.computeIfAbsent(routeId, (k) -> new ArrayList<>()).add(thisStop);
+                stopsData.recordStop(routeId, thisStop);
                 lastPlatformId = simplifiedStop.platformId;
                 stopIdx++;
             }
@@ -154,6 +138,7 @@ public class VehicleDataCache {
     public static void clearData() {
         stopsDataByteCounter = 0;
         mtrDataByteCounter = 0;
+        VehicleVisibility.clear();
         vehicleStopsCache.clearAll();
         mtrData.stations.clear();
         mtrData.platforms.clear();

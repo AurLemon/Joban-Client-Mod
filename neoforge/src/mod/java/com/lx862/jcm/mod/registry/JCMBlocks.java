@@ -5,6 +5,16 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.Direction;
 import com.lx862.jcm.mod.block.APGDoorDRLBlock;
 import com.lx862.jcm.mod.block.APGGlassDRLBlock;
@@ -94,7 +104,7 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> APG_GLASS_DRL = registerBlockOnly("apg_glass_drl", () -> new APGGlassDRLBlock(baseProperties(4.0F)));
     public static final DeferredBlock<Block> APG_GLASS_END_DRL = registerBlockOnly("apg_glass_end_drl", () -> new APGGlassEndDRLBlock(baseProperties(4.0F)));
     public static final DeferredBlock<Block> AUTO_IRON_DOOR = registerAutoIronDoorBlock("auto_iron_door", 4.0F);
-    public static final DeferredBlock<Block> BUFFER_STOP = registerFacingBlock("buffer_stop", 4.0F);
+    public static final DeferredBlock<Block> BUFFER_STOP = register("buffer_stop", () -> new FacingBlock(baseProperties(4.0F).lightLevel(state -> 8)));
     public static final DeferredBlock<Block> BUTTERFLY_LIGHT = registerButterflyLightBlock("butterfly_light", 3.0F);
     public static final DeferredBlock<Block> CEILING_SLANTED = registerFacingBlock("ceiling_slanted", 2.0F);
     public static final DeferredBlock<Block> CIRCLE_WALL_1 = registerFacingBlock("circle_wall_1", 8.0F);
@@ -106,16 +116,16 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> CIRCLE_WALL_7 = registerFacingBlock("circle_wall_7", 8.0F);
     public static final DeferredBlock<Block> DEPARTURE_POLE = registerFacingBlock("departure_pole", 3.0F);
     public static final DeferredBlock<Block> DEPARTURE_TIMER = registerDepartureTimerBlock("departure_timer", 3.0F);
-    public static final DeferredBlock<Block> EXIT_SIGN_EVEN = registerFacingLeftBlock("exit_sign_even", METAL_STRENGTH_LIGHT, HorizontalSupport.CEILING);
-    public static final DeferredBlock<Block> EXIT_SIGN_ODD = registerFacingBlock("exit_sign_odd", METAL_STRENGTH_LIGHT);
+    public static final DeferredBlock<Block> EXIT_SIGN_EVEN = register("exit_sign_even", () -> new FacingLeftBlock(baseProperties(METAL_STRENGTH_LIGHT).lightLevel(state -> 15), HorizontalSupport.CEILING));
+    public static final DeferredBlock<Block> EXIT_SIGN_ODD = register("exit_sign_odd", () -> new CeilingSign(baseProperties(METAL_STRENGTH_LIGHT).lightLevel(state -> 15)));
     public static final DeferredBlock<Block> FARE_SAVER = registerFareSaverBlock("fare_saver", 4.0F);
     public static final DeferredBlock<Block> FIRE_ALARM = registerFireAlarmBlock("fire_alarm", METAL_STRENGTH_LIGHT);
-    public static final DeferredBlock<Block> HELPLINE_1 = registerFacingBlock("helpline_1", METAL_STRENGTH_LIGHT);
-    public static final DeferredBlock<Block> HELPLINE_2 = registerFacingBlock("helpline_2", METAL_STRENGTH_LIGHT);
-    public static final DeferredBlock<Block> HELPLINE_HKWK = registerFacingBlock("helpline_hkwk", 4.0F);
-    public static final DeferredBlock<Block> HELPLINE_STANDING = registerFacingThirdBlock("helpline_standing", 4.0F);
-    public static final DeferredBlock<Block> HELPLINE_STANDING_EAL = registerFacingHalfBlock("helpline_standing_eal", 4.0F);
-    public static final DeferredBlock<Block> HELPLINE_STANDING_TKL = registerFacingThirdBlock("helpline_standing_tkl", 4.0F);
+    public static final DeferredBlock<Block> HELPLINE_1 = register("helpline_1", () -> new PulseBlock(baseProperties(METAL_STRENGTH_LIGHT)));
+    public static final DeferredBlock<Block> HELPLINE_2 = register("helpline_2", () -> new PulseBlock(baseProperties(METAL_STRENGTH_LIGHT)));
+    public static final DeferredBlock<Block> HELPLINE_HKWK = register("helpline_hkwk", () -> new PulseBlock(baseProperties(4.0F)));
+    public static final DeferredBlock<Block> HELPLINE_STANDING = register("helpline_standing", () -> new PulseThirdBlock(baseProperties(4.0F).lightLevel(state -> 15)));
+    public static final DeferredBlock<Block> HELPLINE_STANDING_EAL = register("helpline_standing_eal", () -> new PulseHalfBlock(baseProperties(4.0F).lightLevel(state -> 15)));
+    public static final DeferredBlock<Block> HELPLINE_STANDING_TKL = register("helpline_standing_tkl", () -> new PulseThirdBlock(baseProperties(4.0F).lightLevel(state -> 15)));
     public static final DeferredBlock<Block> KCR_EMG_STOP_SIGN = registerFacingRightBlock("kcr_emg_stop_sign", 4.0F);
     public static final DeferredBlock<Block> KCR_ENQUIRY_MACHINE = registerKcrEnquiryMachineBlock("kcr_enquiry_machine", 4.0F);
     public static final DeferredBlock<Block> KCR_NAME_SIGN = registerKcrNameSignBlock("kcr_name_sign", 4.0F, false);
@@ -146,7 +156,7 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> SIGNAL_LIGHT_INVERTED_2 = registerSignalLightBlock("signal_light_inverted_2", 4.0F);
     public static final DeferredBlock<Block> SIGNAL_LIGHT_RED_1 = registerSignalLightBlock("signal_light_red_1", 4.0F);
     public static final DeferredBlock<Block> SIGNAL_LIGHT_RED_2 = registerSignalLightBlock("signal_light_red_2", 4.0F);
-    public static final DeferredBlock<Block> SIL_EMG_STOP_BUTTON = registerFacingThirdBlock("sil_emg_stop_button", 4.0F);
+    public static final DeferredBlock<Block> SIL_EMG_STOP_BUTTON = register("sil_emg_stop_button", () -> new PulseThirdBlock(baseProperties(4.0F).lightLevel(state -> 10)));
     public static final DeferredBlock<Block> SOUND_LOOPER = registerSoundLooperBlock("sound_looper", 2.0F);
     public static final DeferredBlock<Block> SPOT_LAMP = register(
             "spot_lamp",
@@ -159,13 +169,13 @@ public final class JCMBlocks {
     public static final DeferredBlock<Block> STATION_CEILING_WRL_STATION_COLOR = registerFacingLeftBlock("station_ceiling_wrl_station_color", 4.0F);
     public static final DeferredBlock<Block> STATION_NAME_STANDING = registerStationNameStandingBlock("station_name_standing", 4.0F);
     public static final DeferredBlock<Block> SUBSIDY_MACHINE = registerSubsidyMachineBlock("subsidy_machine", 4.0F);
-    public static final DeferredBlock<Block> TCL_EMG_STOP_BUTTON = registerFacingBlock("tcl_emg_stop_button", 4.0F);
+    public static final DeferredBlock<Block> TCL_EMG_STOP_BUTTON = register("tcl_emg_stop_button", () -> new PulseBlock(baseProperties(4.0F)));
     public static final DeferredBlock<Block> THALES_TICKET_BARRIER_BARE = registerThalesTicketBarrierBareBlock("thales_ticket_barrier_bare", 4.0F);
     public static final DeferredBlock<Block> THALES_TICKET_BARRIER_ENTRANCE = registerThalesTicketBarrierBlock("thales_ticket_barrier_entrance", true);
     public static final DeferredBlock<Block> THALES_TICKET_BARRIER_EXIT = registerThalesTicketBarrierBlock("thales_ticket_barrier_exit", false);
-    public static final DeferredBlock<Block> TML_EMG_STOP_BUTTON = registerFacingThirdBlock("tml_emg_stop_button", 4.0F);
+    public static final DeferredBlock<Block> TML_EMG_STOP_BUTTON = register("tml_emg_stop_button", () -> new PulseThirdBlock(baseProperties(4.0F).lightLevel(state -> 15)));
     public static final DeferredBlock<Block> TRAIN_MODEL_E44 = registerFacingLeftBlock("train_model_e44", 0.5F);
-    public static final DeferredBlock<Block> WATER_MACHINE = registerFacingHalfBlock("water_machine", 4.0F);
+    public static final DeferredBlock<Block> WATER_MACHINE = register("water_machine", () -> new WaterMachine(baseProperties(4.0F)));
 
     private JCMBlocks() {
     }
@@ -395,6 +405,83 @@ public final class JCMBlocks {
         }
     }
 
+    private static final BooleanProperty UNPOWERED = BooleanProperty.create("unpowered");
+
+    private interface PulseButton {}
+
+    private static class AttachedBlock extends FacingBlock {
+        AttachedBlock(BlockBehaviour.Properties properties) { super(properties); }
+
+        Direction support(BlockState state) {
+            return state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        }
+
+        @Override
+        protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+            Direction direction = support(state);
+            BlockPos wall = pos.relative(direction);
+            return direction == Direction.UP ? !level.getBlockState(wall).isAir()
+                    : level.getBlockState(wall).isFaceSturdy(level, wall, direction.getOpposite());
+        }
+
+        @Override
+        public BlockState getStateForPlacement(BlockPlaceContext context) {
+            BlockState state = super.getStateForPlacement(context);
+            if (this instanceof PulseButton) {
+                Direction face = context.getClickedFace();
+                if (face.getAxis().isVertical()) return null;
+                state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, face.getOpposite());
+            }
+            return canSurvive(state, context.getLevel(), context.getClickedPos()) ? state : null;
+        }
+
+        @Override
+        protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
+                LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+            if (direction == support(state) && !canSurvive(state, level, pos)) return Blocks.AIR.defaultBlockState();
+            return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+        }
+    }
+
+    private static final class CeilingSign extends AttachedBlock {
+        CeilingSign(BlockBehaviour.Properties properties) { super(properties); }
+        @Override
+        Direction support(BlockState state) { return Direction.UP; }
+    }
+
+    private static final class PulseBlock extends AttachedBlock implements PulseButton {
+        PulseBlock(BlockBehaviour.Properties properties) { super(properties); }
+    }
+
+    private static final class PulseHalfBlock extends FacingHalfBlock implements PulseButton {
+        PulseHalfBlock(BlockBehaviour.Properties properties) { super(properties); }
+    }
+
+    private static final class PulseThirdBlock extends FacingThirdBlock implements PulseButton {
+        PulseThirdBlock(BlockBehaviour.Properties properties) { super(properties); }
+    }
+
+    private static final class WaterMachine extends FacingHalfBlock {
+        WaterMachine(BlockBehaviour.Properties properties) { super(properties); }
+
+        @Override
+        protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                Player player, InteractionHand hand, BlockHitResult hit) {
+            if (!stack.is(Items.GLASS_BOTTLE) && !stack.is(Items.BUCKET)) {
+                return super.useItemOn(stack, state, level, pos, player, hand, hit);
+            }
+            if (!level.isClientSide()) {
+                boolean bottle = stack.is(Items.GLASS_BOTTLE);
+                ItemStack filled = bottle ? PotionContents.createItemStack(Items.POTION, Potions.WATER)
+                        : new ItemStack(Items.WATER_BUCKET);
+                player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, filled));
+                level.playSound(null, pos, bottle ? net.minecraft.sounds.SoundEvents.BOTTLE_FILL
+                        : net.minecraft.sounds.SoundEvents.BUCKET_FILL, net.minecraft.sounds.SoundSource.BLOCKS);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+        }
+    }
+
     private static class FacingBlock extends HorizontalDirectionalBlock {
         private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
         private final MapCodec<? extends FacingBlock> codec = MapCodec.unit(this);
@@ -402,6 +489,7 @@ public final class JCMBlocks {
         private FacingBlock(BlockBehaviour.Properties properties) {
             super(properties);
             registerDefaultState(stateDefinition.any().setValue(FACING, net.minecraft.core.Direction.NORTH));
+            if (this instanceof PulseButton) registerDefaultState(defaultBlockState().setValue(UNPOWERED, true));
         }
 
         @Override
@@ -424,6 +512,60 @@ public final class JCMBlocks {
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
             builder.add(FACING);
+            if (this instanceof PulseButton) builder.add(UNPOWERED);
+        }
+
+        private static int partIndex(BlockState state) {
+            if (state.hasProperty(THIRD)) return state.getValue(THIRD).ordinal();
+            return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                    && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER ? 1 : 0;
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            if (!(this instanceof PulseButton)) return super.useWithoutItem(state, level, pos, player, hit);
+            if (!level.isClientSide()) {
+                BlockPos base = pos.below(partIndex(state));
+                int height = state.hasProperty(THIRD) ? 3 : state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) ? 2 : 1;
+                for (int i = 0; i < height; i++) {
+                    BlockPos target = base.above(i);
+                    BlockState part = level.getBlockState(target);
+                    if (part.is(this) && partIndex(part) == i && part.getValue(FACING) == state.getValue(FACING)) {
+                        setPulse(level, target, part, true);
+                        level.scheduleTick(target, this, 20);
+                    }
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
+
+        private void setPulse(Level level, BlockPos pos, BlockState state, boolean active) {
+            level.setBlock(pos, state.setValue(UNPOWERED, !active), UPDATE_ALL);
+            if (this instanceof PulseBlock) {
+                level.updateNeighborsAt(pos.relative(state.getValue(FACING)), this);
+            } else {
+                for (Direction direction : Direction.values()) level.updateNeighborsAt(pos.relative(direction), this);
+            }
+        }
+
+        @Override
+        protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+            if (this instanceof PulseButton && !state.getValue(UNPOWERED)) setPulse(level, pos, state, false);
+        }
+
+        @Override
+        protected boolean isSignalSource(BlockState state) {
+            return this instanceof PulseButton;
+        }
+
+        @Override
+        protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+            return this instanceof PulseButton && !state.getValue(UNPOWERED) ? 15 : 0;
+        }
+
+        @Override
+        protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+            return getSignal(state, level, pos, direction);
         }
 
         @Override
@@ -442,7 +584,7 @@ public final class JCMBlocks {
         }
     }
 
-    private static final class FacingHalfBlock extends FacingBlock {
+    private static class FacingHalfBlock extends FacingBlock {
         private FacingHalfBlock(BlockBehaviour.Properties properties) {
             super(properties);
             registerDefaultState(defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER));
@@ -457,7 +599,8 @@ public final class JCMBlocks {
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
             BlockState state = super.getStateForPlacement(context);
-            if (state == null || !context.getLevel().getBlockState(context.getClickedPos().above()).canBeReplaced(context)) {
+            if (state == null || context.getLevel().isOutsideBuildHeight(context.getClickedPos().above())
+                    || !context.getLevel().getBlockState(context.getClickedPos().above()).canBeReplaced(context)) {
                 return null;
             }
             return state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER);
@@ -476,7 +619,9 @@ public final class JCMBlocks {
                 net.minecraft.core.BlockPos otherPos = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
                         ? pos.above()
                         : pos.below();
-                if (level.getBlockState(otherPos).is(this)) {
+                BlockState other = level.getBlockState(otherPos);
+                if (other.is(this) && other.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) != state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                        && other.getValue(BlockStateProperties.HORIZONTAL_FACING) == state.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
                     level.setBlock(otherPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
                 }
             }
@@ -640,8 +785,20 @@ public final class JCMBlocks {
         }
     }
 
-    private static final class FacingRightBlock extends FacingBlock {
+    private static final class FacingRightBlock extends AttachedBlock {
+        @Override
+        Direction support(BlockState state) { return super.support(state).getCounterClockWise(); }
+
         private static final BooleanProperty RIGHT = BooleanProperty.create("right");
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            return org.mtr.block.IBlock.checkHoldingBrush(level, player, () -> {
+                if (!player.mayBuild() || !level.mayInteract(player, pos)) return;
+                level.setBlock(pos, state.cycle(RIGHT), UPDATE_ALL);
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("hud.jsblock.kcr_emg_stop_sign.success"), true);
+            });
+        }
 
         private FacingRightBlock(BlockBehaviour.Properties properties) {
             super(properties);
@@ -656,7 +813,8 @@ public final class JCMBlocks {
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return super.getStateForPlacement(context).setValue(RIGHT, true);
+            BlockState state = super.getStateForPlacement(context);
+            return state == null ? null : state.setValue(RIGHT, true);
         }
     }
 
@@ -801,7 +959,7 @@ public final class JCMBlocks {
         }
     }
 
-    private static final class FacingThirdBlock extends FacingBlock {
+    private static class FacingThirdBlock extends FacingBlock {
 
         private FacingThirdBlock(BlockBehaviour.Properties properties) {
             super(properties);

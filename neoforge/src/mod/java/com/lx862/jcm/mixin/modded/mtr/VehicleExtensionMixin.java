@@ -12,6 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class VehicleExtensionMixin {
     @Inject(method = "dispose", at = @At("HEAD"))
     private void jsblock$clearScriptedVehicleStopsCache(CallbackInfo ci) {
-        VehicleDataCache.clearStopsDataCache(((Vehicle) (Object) this).getId());
+        long id = ((Vehicle) (Object) this).getId();
+        VehicleDataCache.clearStopsDataCache(id);
+        com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleDataCache.clearStopsDataCache(id);
     }
 }

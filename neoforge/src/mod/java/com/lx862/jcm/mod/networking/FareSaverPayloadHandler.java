@@ -16,14 +16,14 @@ public final class FareSaverPayloadHandler {
             return;
         }
 
-        if (!SubsidyMachinePayloadHandler.canConfigure(player)) {
+        if (!SubsidyMachinePayloadHandler.canConfigure(player, payload.blockPos())) {
             return;
         }
 
+        if (payload.discount() < 0 || payload.prefix().length() > 4) return;
         BlockEntity blockEntity = player.level().getBlockEntity(payload.blockPos());
         if (blockEntity instanceof FareSaverBlockEntity fareSaverBlockEntity) {
             fareSaverBlockEntity.setData(payload.prefix(), payload.discount());
-            fareSaverBlockEntity.setChanged();
         }
     }
 }

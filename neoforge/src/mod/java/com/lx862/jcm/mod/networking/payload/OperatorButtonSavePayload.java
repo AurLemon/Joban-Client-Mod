@@ -15,7 +15,7 @@ public record OperatorButtonSavePayload(BlockPos blockPos, boolean[] keyRequirem
             StreamCodec.composite(
                     BlockPos.STREAM_CODEC,
                     OperatorButtonSavePayload::blockPos,
-                    ByteBufCodecs.BOOL.apply(ByteBufCodecs.list()),
+                    ByteBufCodecs.BOOL.apply(ByteBufCodecs.list(4)),
                     payload -> toList(payload.keyRequirements()),
                     (blockPos, requirements) -> new OperatorButtonSavePayload(blockPos, toArray(requirements)));
 

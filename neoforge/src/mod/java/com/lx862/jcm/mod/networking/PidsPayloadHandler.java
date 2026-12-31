@@ -21,7 +21,7 @@ public final class PidsPayloadHandler {
             return;
         }
 
-        if (!SubsidyMachinePayloadHandler.canConfigure(player)) {
+        if (!SubsidyMachinePayloadHandler.canConfigure(player, payload.blockPos())) {
             return;
         }
 
@@ -30,15 +30,17 @@ public final class PidsPayloadHandler {
             return;
         }
 
+        BlockPos otherPos = payload.blockPos().relative(state.getValue(JCMPIDSBlock.FACING));
+        if (!player.level().hasChunkAt(otherPos)) return;
+        BlockState otherState = player.level().getBlockState(otherPos);
+        boolean paired = otherState.is(state.getBlock())
+                && otherState.getValue(JCMPIDSBlock.FACING) == state.getValue(JCMPIDSBlock.FACING).getOpposite();
+        if (paired && !player.serverLevel().mayInteract(player, otherPos)) return;
+
         LongAVLTreeSet platformIds = new LongAVLTreeSet(payload.platformIds());
         update(player, payload.blockPos(), payload.customMessages(), payload.rowHidden(), payload.hidePlatformNumber(), payload.presetId(), platformIds);
-
-        BlockPos otherPos = payload.blockPos().relative(state.getValue(JCMPIDSBlock.FACING));
-        if (!otherPos.equals(payload.blockPos())) {
-            BlockState otherState = player.level().getBlockState(otherPos);
-            if (otherState.is(state.getBlock()) && otherState.getValue(JCMPIDSBlock.FACING) == state.getValue(JCMPIDSBlock.FACING).getOpposite()) {
-                update(player, otherPos, payload.customMessages(), payload.rowHidden(), payload.hidePlatformNumber(), payload.presetId(), platformIds);
-            }
+        if (paired) {
+            update(player, otherPos, payload.customMessages(), payload.rowHidden(), payload.hidePlatformNumber(), payload.presetId(), platformIds);
         }
     }
 
@@ -51,8 +53,9 @@ public final class PidsPayloadHandler {
             String presetId,
             LongAVLTreeSet platformIds) {
         BlockEntity blockEntity = player.level().getBlockEntity(pos);
-        if (blockEntity instanceof PIDSBlockEntity pidsBlockEntity) {
-            String resolvedPresetId = PidsPresetResolver.resolvePresetId(
+        if (blockEntity instanceof PIDSBlockEntity pidsBlockEntity
+                && customMessages.length == pidsBlockEntity.getRowAmount() && rowHidden.length == customMessages.length) {
+            String resolvedPresetId = PidsPresetResolver.forStorage(
                     pidsBlockEntity.getPIDSType(),
                     presetId,
                     pidsBlockEntity.getDefaultPresetId(),

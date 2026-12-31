@@ -16,10 +16,17 @@ import java.util.List;
 public class ArrivalWrapper {
     public final ArrivalResponse arrivalResponse;
     private final List<CarDetails> cars;
+    private final SimplifiedRoute route;
+    private final Platform platform;
+    private final long millisOffset;
 
     @ApiInternal
     public ArrivalWrapper(ArrivalResponse arrivalResponse) {
         this.arrivalResponse = arrivalResponse;
+        var data = MinecraftClientData.getInstance();
+        route = data.simplifiedRouteIdMap.get(arrivalResponse.getRouteId());
+        platform = data.platformIdMap.get(arrivalResponse.getPlatformId());
+        millisOffset = ArrivalsCacheClient.INSTANCE.getMillisOffset();
         this.cars = new ArrayList<>();
         arrivalResponse.iterateCarDetails(cars::add);
     }
@@ -29,7 +36,7 @@ public class ArrivalWrapper {
     }
 
     public long arrivalTime() {
-        return arrivalResponse.getArrival() - ArrivalsCacheClient.INSTANCE.getMillisOffset();
+        return arrivalResponse.getArrival() - millisOffset;
     }
 
     public boolean arrived() {
@@ -37,7 +44,7 @@ public class ArrivalWrapper {
     }
 
     public long departureTime() {
-        return arrivalResponse.getDeparture() - ArrivalsCacheClient.INSTANCE.getMillisOffset();
+        return arrivalResponse.getDeparture() - millisOffset;
     }
 
     public boolean departed() {
@@ -61,12 +68,7 @@ public class ArrivalWrapper {
     }
 
     public @ValueNullable SimplifiedRoute route() {
-        for(SimplifiedRoute route : MinecraftClientData.getInstance().simplifiedRoutes) {
-            if(route.getId() == routeId()) {
-                return route;
-            }
-        }
-        return null;
+        return route;
     }
 
     public long routeId() {
@@ -90,7 +92,7 @@ public class ArrivalWrapper {
     }
 
     public @ValueNullable Platform platform() {
-        return MinecraftClientData.getInstance().platformIdMap.get(platformId());
+        return platform;
     }
 
     public long platformId() {

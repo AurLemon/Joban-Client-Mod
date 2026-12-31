@@ -9,8 +9,6 @@ import com.lx862.jcm.mod.util.PidsPlatformResolver;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
@@ -34,7 +32,6 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.joml.Matrix4f;
 
 public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements BlockEntityRenderer<T> {
-    private static final DateTimeFormatter CLOCK_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final int SWITCH_LANG_DURATION = 60;
     private static final float PIDS_1A_TOP_PADDING = 5.0F;
     private static final float PIDS_1A_SIDE_PADDING = 3.0F;
@@ -75,6 +72,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
 
     @Override
     public void render(T blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.disableRendering.value()) return;
         if (!blockEntity.isKeyBlock()) {
             return;
         }
@@ -92,8 +90,8 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         ObjectArrayList<ArrivalResponse> arrivals = ArrivalsCacheClient.INSTANCE.requestArrivals(targetPlatforms);
         boolean mixedCarLength = hasMixedCarLengths(arrivals);
 
-        renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, false);
-        renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, true);
+        renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, packedLight, false);
+        renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, packedLight, true);
     }
 
     private void renderDisplayFace(
@@ -107,6 +105,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
             LongArrayList targetPlatforms,
             ObjectArrayList<ArrivalResponse> arrivals,
             boolean mixedCarLength,
+            int packedLight,
             boolean backFace) {
         PoseStack local = new PoseStack();
         local.translate(0.5D, 0.5D, 0.5D);
@@ -133,6 +132,9 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
             return;
         }
         Matrix4f matrix = new Matrix4f(poseStack.last().pose()).mul(face);
+        if (profile.preset != null && profile.preset.scripted() && !profile.nativeMvpScriptRenderer
+                && com.lx862.jcm.mod.scripting.pids.PIDSScripts.render(profile.preset, blockEntity, targetPlatforms,
+                        arrivals, displayWidth, displayHeight, font, matrix, face, facing, bufferSource, packedLight)) return;
         drawPanel(bufferSource, matrix, profile);
         // Depth precision decreases quadratically with distance. Expand only the
         // foreground separation, never the panel or its footprint on the model.
@@ -168,7 +170,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
     }
 
     private void drawHeader(MultiBufferSource bufferSource, Matrix4f matrix, T blockEntity, LayoutProfile profile, LongArrayList targetPlatforms) {
-        if (profile.headerHeight <= 0) {
+        if (profile.headerHeight <= 0 && !profile.showWeatherIcon && !profile.showClock) {
             return;
         }
         if (profile.showWeatherIcon && blockEntity.getLevel() != null) {
@@ -177,7 +179,8 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                 drawTexturedQuad(bufferSource, matrix, weather, 7, 0.5F, 9, 9, 1, 1, 1, 1, ICON_DEPTH);
             }
         }
-        String clock = profile.showClock ? LocalTime.now().format(CLOCK_FORMATTER) : "";
+        String clock = profile.showClock && blockEntity.getLevel() != null
+                ? com.lx862.jcm.mod.scripting.pids.PIDSComponent.formatClock(blockEntity.getLevel().getDayTime(), true, true, true, false) : "";
         if (profile.showClock) {
             drawRightAligned(bufferSource, matrix, clock, displayWidth - 7, 1.5F, 0xFFFFFFFF);
         }
@@ -431,11 +434,12 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
             float blue,
             float alpha,
             float z) {
+        var frame = com.lx862.jcm.mod.client.screen.PidsAnimation.current(texture);
         VertexConsumer consumer = bufferSource.getBuffer(RenderType.text(texture));
-        addTexturedVertex(consumer, matrix, x, y + height, z, 0.0F, 1.0F, red, green, blue, alpha);
-        addTexturedVertex(consumer, matrix, x + width, y + height, z, 1.0F, 1.0F, red, green, blue, alpha);
-        addTexturedVertex(consumer, matrix, x + width, y, z, 1.0F, 0.0F, red, green, blue, alpha);
-        addTexturedVertex(consumer, matrix, x, y, z, 0.0F, 0.0F, red, green, blue, alpha);
+        addTexturedVertex(consumer, matrix, x, y + height, z, 0.0F, frame.bottom(), red, green, blue, alpha);
+        addTexturedVertex(consumer, matrix, x + width, y + height, z, 1.0F, frame.bottom(), red, green, blue, alpha);
+        addTexturedVertex(consumer, matrix, x + width, y, z, 1.0F, frame.top(), red, green, blue, alpha);
+        addTexturedVertex(consumer, matrix, x, y, z, 0.0F, frame.top(), red, green, blue, alpha);
     }
 
     private static void addTexturedVertex(VertexConsumer consumer, Matrix4f matrix, float x, float y, float z, float u, float v, float red, float green, float blue, float alpha) {
@@ -631,7 +635,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         private static LayoutProfile of(PIDSBlockEntity blockEntity) {
             String id = blockEntity.getPresetId();
             PidsPresetCatalog.PresetDefinition preset = PidsPresetCatalog.getPreset(id);
-            if (preset == null || !preset.isSupportedInMvp()) {
+            if (preset == null || !preset.isAllowedFor(blockEntity.getPIDSType()) || !preset.isSupportedInMvp()) {
                 id = blockEntity.getDefaultPresetId();
                 preset = PidsPresetCatalog.getPreset(id);
             }
@@ -642,7 +646,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
             boolean lcd = "lcd_pids".equals(id);
             boolean weather = preset != null && preset.showWeather();
             boolean clock = preset != null && preset.showClock();
-            boolean header = preset != null && (preset.topPadding() || clock || weather);
+            boolean header = preset != null && preset.topPadding();
             int textColor = preset == null ? (lcd ? 0xEADD9A : 0) : preset.textColor();
             return new LayoutProfile(lcd ? 0xFF040404 : 0xFFE7E7E7, withAlpha(textColor), clock,
                     preset == null ? !lcd : !preset.hidePlatform(), header ? 9 : 0,
@@ -652,8 +656,8 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         }
 
         private boolean usesRvArtwork() {
-            return backgroundTexture != null && "jsblock".equals(backgroundTexture.getNamespace())
-                    && backgroundTexture.getPath().startsWith("textures/block/pids/rv_");
+            return backgroundTexture != null && (presetId.equals("rv_pids") || presetId.startsWith("door_cls_")
+                    || backgroundTexture.getPath().startsWith("textures/block/pids/rv_"));
         }
 
         private boolean isPresetRowHidden(int rowIndex) {
@@ -662,7 +666,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
     }
 
     private static boolean isNativeMvpScriptRenderer(String presetId, PidsPresetCatalog.PresetDefinition preset) {
-        return "pids_1a".equals(presetId) || preset != null && preset.usesNativeMvpRenderer();
+        return preset == null ? "pids_1a".equals(presetId) : preset.usesNativeMvpRenderer();
     }
 
     private static int withAlpha(int rgb) {

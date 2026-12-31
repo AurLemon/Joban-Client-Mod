@@ -310,7 +310,7 @@ public final class VehicleRuntimeBridge {
             double doorValue = vehicle.persistentVehicleData.getDoorValue();
             boolean doorOpening = vehicle.persistentVehicleData.getAdjustedDoorMultiplier(vehicle.vehicleExtraData) > 0;
             long totalDwellTime = resolveTotalDwellTime(vehicle, railProgress);
-            long elapsedDwellTime = invokeVehicleLong(vehicle, "getElapsedDwellTime");
+            long elapsedDwellTime = ((VehicleSchemaAccessor) vehicle).getElapsedDwellTime();
             boolean clientPlayerRiding = VehicleRidingMovement.isRiding(vehicle.getId());
             int railIndex = resolveRailIndex(vehicle, railProgress);
             double railSpeedLimitKmh = resolveRailSpeedLimitKmh(vehicle, railIndex);
@@ -656,16 +656,7 @@ public final class VehicleRuntimeBridge {
             return currentPath == null ? -1 : currentPath.getDwellTime();
         }
 
-        private static long invokeVehicleLong(VehicleExtension vehicle, String methodName) {
-            try {
-                Object value = vehicle.getClass().getMethod(methodName).invoke(vehicle);
-                if (value instanceof Number number) {
-                    return number.longValue();
-                }
-            } catch (ReflectiveOperationException ignored) {
-            }
-            return 0;
-        }
+
 
         private static int resolveRailIndex(VehicleExtension vehicle, double railProgress) {
             return Utilities.getIndexFromConditionalList(vehicle.vehicleExtraData.immutablePath, railProgress - 1.0F);

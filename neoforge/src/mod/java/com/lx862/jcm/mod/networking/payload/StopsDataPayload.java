@@ -50,13 +50,14 @@ public record StopsDataPayload(long vehicleId, long sidingId, List<RouteStopsPay
     }
 
     private static StopsDataPayload read(RegistryFriendlyByteBuf buffer) {
+        int start = buffer.readerIndex();
         long vehicleId = buffer.readVarLong();
         long sidingId = buffer.readVarLong();
-        int routeCount = buffer.readVarInt();
+        int routeCount = PayloadCounts.read(buffer);
         List<RouteStopsPayload> routes = new ArrayList<>(routeCount);
         for (int i = 0; i < routeCount; i++) {
             long routeId = buffer.readVarLong();
-            int stopCount = buffer.readVarInt();
+            int stopCount = PayloadCounts.read(buffer);
             List<StopPayload> stops = new ArrayList<>(stopCount);
             for (int j = 0; j < stopCount; j++) {
                 stops.add(new StopPayload(
@@ -70,6 +71,7 @@ public record StopsDataPayload(long vehicleId, long sidingId, List<RouteStopsPay
             }
             routes.add(new RouteStopsPayload(routeId, stops));
         }
+        com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleDataCache.stopsDataByteCounter += buffer.readerIndex() - start;
         return new StopsDataPayload(vehicleId, sidingId, routes);
     }
 

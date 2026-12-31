@@ -20,8 +20,8 @@ function DisplayHelper(cfg) {
             realUV[3] = [(slotCfg.texArea[0] + slotCfg.texArea[2]) / cfg.texSize[0],
                 slotCfg.texArea[1] / cfg.texSize[1]];
 
-            if (slotCfg.offsets === void 0) slotCfg.offset = [[0, 0, 0]];
-            for (let offset of slotCfg.offsets) {
+            const offsets = slotCfg.offsets === void 0 ? [[0, 0, 0]] : slotCfg.offsets;
+            for (let offset of offsets) {
                 for (let posCfg of slotCfg.pos) {
                     for (let i = 0; i < 4; i++) {
                         meshBuilder
@@ -61,7 +61,7 @@ DisplayHelper.prototype.create = function(sharedTexture) {
             instance._graphics.transform(java.awt.geom.AffineTransform.getTranslateInstance(slotCfg.texArea[0], slotCfg.texArea[1]));
             if (slotCfg.paintingSize !== void 0) {
                 instance._graphics.transform(java.awt.geom.AffineTransform.getScaleInstance(slotCfg.texArea[2] / slotCfg.paintingSize[0],
-                    slotCfg.texArea[4] / slotCfg.paintingSize[1]));
+                    slotCfg.texArea[3] / slotCfg.paintingSize[1]));
             }
             instance.slotTransforms[slotCfg.name] = instance._graphics.getTransform();
             instance._graphics.setTransform(instance.emptyTransform);

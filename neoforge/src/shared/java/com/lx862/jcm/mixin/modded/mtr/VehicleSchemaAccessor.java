@@ -8,4 +8,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface VehicleSchemaAccessor {
     @Accessor("railProgress")
     double getRailProgress();
+
+    @Accessor("elapsedDwellTime")
+    long getElapsedDwellTime();
 }

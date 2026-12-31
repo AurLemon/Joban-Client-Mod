@@ -15,7 +15,7 @@ public abstract class ScriptInstance<T> {
     private T wrapperObject;
 
     private final ScriptRuntimeHandle scriptRuntimeHandle;
-    private double lastExecutionDurationMs;
+    private volatile double lastExecutionDurationMs;
     public Future<?> scriptTask;
     public double lastExecuteTime;
     private boolean createFunctionInvoked = false;

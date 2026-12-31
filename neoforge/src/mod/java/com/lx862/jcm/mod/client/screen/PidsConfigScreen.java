@@ -501,6 +501,6 @@ public class PidsConfigScreen extends Screen {
             guiGraphics.drawCenteredString(font, Component.literal("No Preview"), x + width / 2, y + height / 2 - 4, 0xA0A0A0);
             return;
         }
-        guiGraphics.blit(preset.thumbnail(), x, y, 0, 0.0F, 0.0F, width, height, width, height);
+        PidsAnimation.preview(guiGraphics, preset.thumbnail(), x, y, width, height);
     }
 }

@@ -18,6 +18,7 @@ public final class StaticSignalLightBlockEntityRenderer implements BlockEntityRe
 
     @Override
     public void render(StaticSignalLightBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.disableRendering.value()) return;
         BlockState state = blockEntity.getBlockState();
         if (!state.hasProperty(SignalLightBlock.FACING)) {
             return;

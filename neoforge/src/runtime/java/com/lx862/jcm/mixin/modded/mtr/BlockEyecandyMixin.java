@@ -12,7 +12,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.mtr.block.BlockEyeCandy;
 import org.mtr.block.BlockWaterloggable;
@@ -35,6 +34,7 @@ public abstract class BlockEyecandyMixin extends BlockWaterloggable {
             CollisionContext context,
             CallbackInfoReturnable<VoxelShape> cir
     ) {
+        if (!(world instanceof net.minecraft.client.multiplayer.ClientLevel) || !MTRContentScripting.isReady()) return;
         if (!(world.getBlockEntity(pos) instanceof BlockEyeCandy.EyeCandyBlockEntity blockEntity)) {
             return;
         }
@@ -51,7 +51,8 @@ public abstract class BlockEyecandyMixin extends BlockWaterloggable {
     }
 
     public VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter world, BlockPos pos, CollisionContext context) {
-        if (world.getBlockEntity(pos) instanceof BlockEyeCandy.EyeCandyBlockEntity blockEntity) {
+        if (world instanceof net.minecraft.client.multiplayer.ClientLevel && MTRContentScripting.isReady()
+                && world.getBlockEntity(pos) instanceof BlockEyeCandy.EyeCandyBlockEntity blockEntity) {
             ScriptInstance<?> scriptInstance = MTRContentScripting.getScriptManager().getInstanceManager().getInstance(
                     new UniqueKey("eyecandy", blockEntity.getModelId(), pos.getX(), pos.getY(), pos.getZ())
             );
@@ -62,7 +63,7 @@ public abstract class BlockEyecandyMixin extends BlockWaterloggable {
                 }
             }
         }
-        return Shapes.block();
+        return super.getShape(state, world, pos, context);
     }
 
     @Inject(method = "useWithoutItem", at = @At("RETURN"), cancellable = true)
@@ -78,7 +79,7 @@ public abstract class BlockEyecandyMixin extends BlockWaterloggable {
             return;
         }
 
-        if (world.isClientSide() && world.getBlockEntity(pos) instanceof BlockEyeCandy.EyeCandyBlockEntity blockEntity) {
+        if (world.isClientSide() && MTRContentScripting.isReady() && world.getBlockEntity(pos) instanceof BlockEyeCandy.EyeCandyBlockEntity blockEntity) {
             ScriptInstance<?> scriptInstance = MTRContentScripting.getScriptManager().getInstanceManager().getInstance(
                     new UniqueKey("eyecandy", blockEntity.getModelId(), pos.getX(), pos.getY(), pos.getZ())
             );
@@ -86,8 +87,7 @@ public abstract class BlockEyecandyMixin extends BlockWaterloggable {
                 eyeCandyScriptContext.events().onBlockUse.trigger(new BlockUseEvent(player, player.getMainHandItem()));
                 cir.setReturnValue(InteractionResult.SUCCESS);
             }
-        } else if (!world.isClientSide()) {
-            cir.setReturnValue(InteractionResult.SUCCESS);
+
         }
     }
 }

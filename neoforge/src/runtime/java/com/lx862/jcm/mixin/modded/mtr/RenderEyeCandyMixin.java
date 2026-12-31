@@ -14,7 +14,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.mtr.block.BlockEyeCandy;
 import org.mtr.render.RenderEyeCandy;
 import org.mtr.render.StoredMatrixTransformations;
@@ -64,7 +63,7 @@ public class RenderEyeCandyMixin {
         });
 
         BlockPos blockPos = blockEntity.getBlockPos();
-        Direction facing = blockEntity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+        Direction facing = blockEntityWrapper.facing();
 
         StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations(
                 0.5 + blockPos.getX(),
@@ -79,7 +78,7 @@ public class RenderEyeCandyMixin {
             stack.mulPose(Axis.ZP.rotation(blockEntity.getRotateZ()));
         });
 
-        eyeCandyScriptInstance.getRenderManager().invoke(level, storedMatrixTransformations, facing, light);
+        eyeCandyScriptInstance.getRenderManager().invoke(level, storedMatrixTransformations, facing, blockEntity.isFullBrightness() ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : light);
         eyeCandyScriptInstance.getSoundManager().invoke(level, blockEntityWrapper.pos());
     }
 }

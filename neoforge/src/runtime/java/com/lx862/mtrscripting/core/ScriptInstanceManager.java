@@ -12,7 +12,7 @@ import java.util.function.Supplier;
  */
 @ApiInternal
 public class ScriptInstanceManager {
-    private final Map<UniqueKey, ScriptInstance> instances = new HashMap<>();
+    private final Map<UniqueKey, ScriptInstance> instances = new java.util.concurrent.ConcurrentHashMap<>();
 
     public <T> ScriptInstance<T> getInstance(UniqueKey id, Supplier<ScriptInstance<T>> getInstance) {
         ScriptInstance<T> existingInstance = getInstance(id);

@@ -20,13 +20,13 @@ public abstract class AbstractScriptContext {
         return this.name;
     }
 
-    public void setDebugInfo(String key, @ValueNullable Object value) {
+    public synchronized void setDebugInfo(String key, @ValueNullable Object value) {
         debugInfoMap.put(key, value);
     }
 
     @ApiInternal
-    public Set<Map.Entry<String, Object>> getDebugInfo() {
-        return debugInfoMap.entrySet();
+    public synchronized Set<Map.Entry<String, Object>> getDebugInfo() {
+        return new HashMap<>(debugInfoMap).entrySet();
     }
 
     @ApiInternal

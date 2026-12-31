@@ -1,7 +1,6 @@
 package com.lx862.jcm.mod.client.screen;
 
 import java.io.IOException;
-import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -39,6 +38,8 @@ public final class PidsPresetCatalog {
     }
 
     public static void invalidate() {
+        com.lx862.jcm.mod.scripting.pids.PIDSScripts.clear();
+        PidsAnimation.clear();
         presets = null;
     }
 
@@ -72,6 +73,9 @@ public final class PidsPresetCatalog {
         for (Resource resource : minecraft.getResourceManager().getResourceStack(RESOURCE_ID)) {
             try (InputStream inputStream = resource.open()) {
                 jsonEntries.add(new String(inputStream.readAllBytes(), StandardCharsets.UTF_8));
+            } catch (IOException exception) {
+                org.slf4j.LoggerFactory.getLogger(PidsPresetCatalog.class)
+                        .warn("Cannot read PIDS presets from {}", resource.sourcePackId(), exception);
             }
         }
         return jsonEntries;
@@ -86,6 +90,18 @@ public final class PidsPresetCatalog {
         }
     }
 
+    private static boolean nativeScript(PidsPresetMetadata metadata) {
+        if (!metadata.usesNativeMvpRenderer()) return false;
+        if (metadata.scriptFiles().isEmpty()) return true;
+        var id = ResourceLocation.parse(metadata.scriptFiles().get(0));
+        try (var stream = Minecraft.getInstance().getResourceManager().open(id)) {
+            return PidsNativeScriptSupport.usesNativeMvpRenderer(List.of(),
+                    List.of(new String(stream.readAllBytes(), StandardCharsets.UTF_8)));
+        } catch (IOException exception) {
+            return false;
+        }
+    }
+
     private static PresetDefinition fromMetadata(PidsPresetMetadata metadata) {
         return new PresetDefinition(
                 metadata.id(),
@@ -96,6 +112,7 @@ public final class PidsPresetCatalog {
                 metadata.topPadding(),
                 metadata.hidePlatform(),
                 metadata.scripted(),
+                nativeScript(metadata),
                 metadata.scriptFiles(),
                 metadata.scriptTexts(),
                 TextOverflowMode.valueOf(metadata.textOverflowMode()),
@@ -115,6 +132,7 @@ public final class PidsPresetCatalog {
             boolean topPadding,
             boolean hidePlatform,
             boolean scripted,
+            boolean nativeScript,
             List<String> scriptFiles,
             List<String> scriptTexts,
             TextOverflowMode textOverflowMode,
@@ -142,18 +160,19 @@ public final class PidsPresetCatalog {
         }
 
         public boolean usesNativeMvpRenderer() {
-            return scripted && PidsNativeScriptSupport.usesNativeMvpRenderer(scriptFiles, scriptTexts);
+            return nativeScript;
         }
 
         public boolean isSupportedInMvp() {
-            return !scripted || usesNativeMvpRenderer();
+            return !scripted || nativeScript || (!com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.scripting.skipScriptParsing.value()
+                    && (!scriptFiles.isEmpty() || !scriptTexts.isEmpty()));
         }
 
         public String supportStatusText() {
             if (!scripted) {
                 return "Built-in static preset";
             }
-            return usesNativeMvpRenderer() ? "Script preset, native compatibility renderer active" : "Script preset, runtime support not migrated";
+            return nativeScript ? "Native 1A" : isSupportedInMvp() ? "PIDS script" : "Script disabled";
         }
 
         public boolean isRowHidden(int rowIndex) {

@@ -15,6 +15,11 @@ public final class ScriptAddonRegistrar {
         putClass(scriptable, "MTRUtil", "com.lx862.mtrscripting.mod.impl.mtr.MTRUtil");
     }
 
+    public static void registerPidsBindings(Scriptable scope) {
+        putClass(scope, "Text", "com.lx862.jcm.mod.scripting.pids.TextWrapper");
+        putClass(scope, "Texture", "com.lx862.jcm.mod.scripting.pids.TextureWrapper");
+    }
+
     private static void putClass(Scriptable scriptable, String name, String className) {
         Class<?> clazz = ScriptResourceFacade.loadClass(className);
         if (clazz != null) {

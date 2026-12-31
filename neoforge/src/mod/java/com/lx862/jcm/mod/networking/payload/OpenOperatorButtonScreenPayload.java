@@ -15,7 +15,7 @@ public record OpenOperatorButtonScreenPayload(BlockPos blockPos, boolean[] keyRe
             StreamCodec.composite(
                     BlockPos.STREAM_CODEC,
                     OpenOperatorButtonScreenPayload::blockPos,
-                    ByteBufCodecs.BOOL.apply(ByteBufCodecs.list()),
+                    ByteBufCodecs.BOOL.apply(ByteBufCodecs.list(4)),
                     payload -> toList(payload.keyRequirements()),
                     (blockPos, requirements) -> new OpenOperatorButtonScreenPayload(blockPos, toArray(requirements)));
 

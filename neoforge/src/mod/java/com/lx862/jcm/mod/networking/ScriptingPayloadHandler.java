@@ -37,12 +37,14 @@ public final class ScriptingPayloadHandler {
     }
 
     public static void handleRequestStopsData(RequestStopsDataPayload payload, IPayloadContext context) {
+        if (com.lx862.jcm.mod.config.JCMServerConfig.disabled(true)) return;
         if (!(context.player() instanceof ServerPlayer player)) {
             return;
         }
 
         context.enqueueWork(() -> {
-            Simulator simulator = findSimulator(player.level());
+            var level = player.serverLevel();
+            Simulator simulator = findSimulator(level);
             if (simulator == null) {
                 return;
             }
@@ -50,7 +52,10 @@ public final class ScriptingPayloadHandler {
             simulator.run(() -> {
                 SimplifiedStopsData data = buildStopsData(simulator, payload.vehicleId(), payload.sidingId());
                 if (data != null) {
-                    player.server.execute(() -> PacketDistributor.sendToPlayer(player, StopsDataPayload.from(payload.vehicleId(), payload.sidingId(), data)));
+                    var response = StopsDataPayload.from(payload.vehicleId(), payload.sidingId(), data);
+                    player.server.execute(() -> {
+                        if (!player.isRemoved() && player.level() == level) PacketDistributor.sendToPlayer(player, response);
+                    });
                 }
             });
         });
@@ -69,12 +74,14 @@ public final class ScriptingPayloadHandler {
     }
 
     public static void handleRequestMtrData(RequestMtrDataPayload payload, IPayloadContext context) {
+        if (com.lx862.jcm.mod.config.JCMServerConfig.disabled(false)) return;
         if (!(context.player() instanceof ServerPlayer player)) {
             return;
         }
 
         context.enqueueWork(() -> {
-            Simulator simulator = findSimulator(player.level());
+            var level = player.serverLevel();
+            Simulator simulator = findSimulator(level);
             if (simulator == null) {
                 return;
             }
@@ -89,7 +96,9 @@ public final class ScriptingPayloadHandler {
                 }
                 for (long routeId : payload.routeIds()) {
                     ObjectArrayList<SimplifiedRoute> routes = new ObjectArrayList<>();
-                    SimplifiedRoute.addToList(routes, simulator.routeIdMap.get(routeId));
+                    Route route = simulator.routeIdMap.get(routeId);
+                    if (route == null) continue;
+                    SimplifiedRoute.addToList(routes, route);
                     if (!routes.isEmpty()) {
                         data.addRoute(routes.get(0));
                     }
@@ -98,7 +107,13 @@ public final class ScriptingPayloadHandler {
                     data.addPlatform(simulator.platformIdMap.get(platformId));
                 }
 
-                player.server.execute(() -> PacketDistributor.sendToPlayer(player, MtrDataPayload.from(data)));
+                // Serialize while still on the simulator thread, before handing off the immutable payload.
+                var responses = MtrDataPayload.batches(data);
+                player.server.execute(() -> {
+                    if (!player.isRemoved() && player.level() == level) {
+                        responses.forEach(response -> PacketDistributor.sendToPlayer(player, response));
+                    }
+                });
             });
         });
     }
@@ -167,6 +182,7 @@ public final class ScriptingPayloadHandler {
             boolean finalRouteStop = routePlatformIndex == routePlatforms.size() - 1;
             RoutePlatformData routePlatformData = routePlatforms.get(routePlatformIndex);
             Platform platform = routePlatformData.getPlatform();
+            if (platform == null) return null;
             long platformId = platform.getId();
             double distance = currentPath.getEndDistance();
             boolean turnbackPlatform = i + 1 < vehiclePath.size() && vehiclePath.get(i + 1).isOppositeRail(currentPath);
@@ -189,6 +205,7 @@ public final class ScriptingPayloadHandler {
                 currentRoute = depot.routes.get(routeIndex);
                 routeStopsData = new RouteStopsData(currentRoute.getId());
                 if (!currentRoute.getRoutePlatforms().isEmpty()
+                        && currentRoute.getRoutePlatforms().get(0).getPlatform() != null
                         && currentRoute.getRoutePlatforms().get(0).getPlatform().getId() == platformId) {
                     RoutePlatformData nextRouteFirstPlatform = currentRoute.getRoutePlatforms().get(0);
                     routeStopsData.addStop(ScriptingStopsBuilderSupport.createStop(

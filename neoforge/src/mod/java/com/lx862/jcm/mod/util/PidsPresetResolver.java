@@ -22,6 +22,14 @@ public final class PidsPresetResolver {
     private PidsPresetResolver() {
     }
 
+    // Client resource packs are not part of the server data pack stack. Store the ID only.
+    public static String forStorage(String type, String requested, String fallback, ResourceManager resources) {
+        String id = normalizeBlank(requested);
+        if (id.isBlank() || id.length() > 128 || id.chars().anyMatch(Character::isISOControl)) return fallback;
+        var known = loadPresets(resources).get(id);
+        return known == null || known.isAllowedFor(type) ? id : fallback;
+    }
+
     public static String resolvePresetId(String pidsType, String requestedPresetId, String defaultPresetId) {
         return resolvePresetId(pidsType, requestedPresetId, defaultPresetId, null);
     }
@@ -123,7 +131,7 @@ public final class PidsPresetResolver {
             }
             return indexPresets(PidsPresetMetadataParser.parseAll(jsonEntries));
         } catch (IOException exception) {
-            throw new IllegalStateException("Failed to load preset resource stack: " + RESOURCE_ID, exception);
+            return FALLBACK_PRESETS_BY_ID;
         }
     }
 
@@ -133,6 +141,8 @@ public final class PidsPresetResolver {
         for (Resource resource : resourceManager.getResourceStack(resourceId)) {
             try (InputStream inputStream = resource.open()) {
                 jsonEntries.add(new String(inputStream.readAllBytes(), StandardCharsets.UTF_8));
+            } catch (IOException error) {
+                org.slf4j.LoggerFactory.getLogger(PidsPresetResolver.class).warn("Cannot read PIDS presets from {}", resource.sourcePackId(), error);
             }
         }
         return jsonEntries;

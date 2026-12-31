@@ -16,6 +16,16 @@ public final class FareSaverBlockEntity extends BlockEntity {
     }
 
     @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putString("prefix", prefix);
@@ -26,7 +36,7 @@ public final class FareSaverBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         prefix = tag.contains("prefix") ? tag.getString("prefix") : "$";
-        discount = tag.getInt("discount");
+        discount = tag.contains("discount") ? tag.getInt("discount") : 2;
     }
 
     public String getPrefix() {
@@ -41,5 +51,9 @@ public final class FareSaverBlockEntity extends BlockEntity {
         this.prefix = prefix == null || prefix.isBlank() ? "$" : prefix;
         this.discount = discount;
         setChanged();
+        if (level != null && !level.isClientSide()) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
     }
 }

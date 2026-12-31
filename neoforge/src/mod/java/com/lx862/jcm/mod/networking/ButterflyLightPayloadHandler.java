@@ -16,14 +16,14 @@ public final class ButterflyLightPayloadHandler {
             return;
         }
 
-        if (!SubsidyMachinePayloadHandler.canConfigure(player)) {
+        if (!SubsidyMachinePayloadHandler.canConfigure(player, payload.blockPos())) {
             return;
         }
 
+        if (payload.secondsToBlink() < 0) return;
         BlockEntity blockEntity = player.level().getBlockEntity(payload.blockPos());
         if (blockEntity instanceof ButterflyLightBlockEntity butterflyLightBlockEntity) {
             butterflyLightBlockEntity.setData(payload.secondsToBlink());
-            butterflyLightBlockEntity.setChanged();
         }
     }
 }

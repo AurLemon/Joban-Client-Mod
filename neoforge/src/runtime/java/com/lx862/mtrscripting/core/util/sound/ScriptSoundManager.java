@@ -27,6 +27,14 @@ public class ScriptSoundManager {
         queue(new PositionedSoundCall(id, pos.x(), pos.y(), pos.z(), volume, pitch));
     }
 
+    public void playLocalSound(ResourceLocation id, float volume, float pitch, String category) {
+        queue(new NonPositionedSoundCall(id, volume, pitch, category));
+    }
+
+    public void playSound(ResourceLocation id, ScriptVector3f pos, float volume, float pitch, String category) {
+        queue(new PositionedSoundCall(id, pos.x(), pos.y(), pos.z(), volume, pitch, category));
+    }
+
     public void play(TickableSoundInstanceJS soundInstance) {
         if(soundInstance.isInstanceInUse()) return; // Don't allow playing twice
 
@@ -44,30 +52,43 @@ public class ScriptSoundManager {
         });
     }
 
-    public void queue(SoundCall soundCall) {
+    public synchronized void queue(SoundCall soundCall) {
         soundCall.validate();
         this.soundCalls.add(soundCall);
     }
 
     public void invoke(Level world, ScriptVector3f basePos) {
-        List<SoundCall> soundCalls = new ArrayList<>(this.soundCalls);
-
-        for(SoundCall soundCall : soundCalls) {
-            soundCall.run(world, basePos);
+        List<SoundCall> ready;
+        synchronized (this) {
+            if (soundCalls.isEmpty()) return;
+            ready = List.copyOf(soundCalls);
+            soundCalls.clear();
         }
-        // Unlike render calls, sounds are one-shot, no need to keep them afterwords.
-        reset();
+        for (SoundCall call : ready) call.run(world, basePos);
     }
 
-    public ScriptSoundManager copy() {
+    public synchronized ScriptSoundManager copy() {
         return new ScriptSoundManager(new ArrayList<>(this.soundCalls));
     }
 
     public void addCallsFrom(ScriptSoundManager other) {
-        this.soundCalls.addAll(other.soundCalls);
+        var batch = other.copy().soundCalls;
+        if (batch.isEmpty()) return;
+        synchronized (this) {
+            // A culled car may continue scripting for many frames. Drop stale audio first.
+            int limit = 256;
+            if (batch.size() >= limit) {
+                soundCalls.clear();
+                soundCalls.addAll(batch.subList(batch.size() - limit, batch.size()));
+            } else {
+                int stale = soundCalls.size() + batch.size() - limit;
+                if (stale > 0) soundCalls.subList(0, stale).clear();
+                soundCalls.addAll(batch);
+            }
+        }
     }
 
-    public void reset() {
+    public synchronized void reset() {
         this.soundCalls.clear();
     }
 }

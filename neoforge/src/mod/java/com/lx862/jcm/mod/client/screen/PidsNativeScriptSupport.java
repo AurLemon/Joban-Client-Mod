@@ -15,10 +15,11 @@ final class PidsNativeScriptSupport {
     }
 
     static boolean usesNativeMvpRenderer(List<String> scriptFiles, List<String> scriptTexts) {
-        return scriptFiles.stream().anyMatch(NATIVE_MVP_SCRIPT_FILES::contains)
+        return scriptFiles.size() + scriptTexts.size() == 1
+                && (scriptFiles.stream().anyMatch(NATIVE_MVP_SCRIPT_FILES::contains)
                 || scriptTexts.stream()
                         .map(PidsNativeScriptSupport::normalizeScriptText)
-                        .anyMatch(NATIVE_MVP_SCRIPT_TEXT_SIGNATURES::contains);
+                        .anyMatch(NATIVE_MVP_SCRIPT_TEXT_SIGNATURES::contains));
     }
 
     private static String loadNormalizedScript(String resourcePath) {

@@ -116,10 +116,12 @@ public final class OperatorButtonBlock extends BaseEntityBlock implements Entity
             return InteractionResult.PASS;
         }
 
-        return IBlock.checkHoldingBrush(level, player, () -> {}, () -> {
-            if (player instanceof ServerPlayer serverPlayer && isHoldingBrush(player)) {
+        return IBlock.checkHoldingBrush(level, player, () -> {
+            if (player instanceof ServerPlayer serverPlayer && player.mayBuild() && level.mayInteract(player, pos)) {
                 PacketDistributor.sendToPlayer(serverPlayer, new OpenOperatorButtonScreenPayload(pos, operatorButtonBlockEntity.getKeyRequirements()));
-            } else if (canOpen(operatorButtonBlockEntity, player)) {
+            }
+        }, () -> {
+            if (canOpen(operatorButtonBlockEntity, player)) {
                 BlockState poweredState = state.setValue(POWERED, true);
                 level.setBlock(pos, poweredState, Block.UPDATE_ALL);
                 updateRedstone(level, pos, poweredState);
@@ -168,14 +170,6 @@ public final class OperatorButtonBlock extends BaseEntityBlock implements Entity
             }
         }
         return false;
-    }
-
-    private static boolean isHoldingBrush(Player player) {
-        return isBrush(player.getMainHandItem()) || isBrush(player.getOffhandItem());
-    }
-
-    private static boolean isBrush(ItemStack stack) {
-        return stack.is(org.mtr.registry.Items.BRUSH.get());
     }
 
     private void updateRedstone(Level level, BlockPos pos, BlockState state) {

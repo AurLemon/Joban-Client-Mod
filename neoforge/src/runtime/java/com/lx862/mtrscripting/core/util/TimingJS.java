@@ -30,7 +30,7 @@ import net.minecraft.client.Minecraft;
 
 @SuppressWarnings("unused")
 public class TimingJS {
-    private static double totalRunningTime = 0;
+    private static volatile double totalRunningTime = 0;
     private double timeElapsedForScript = 0;
     private double frameDeltaForScript = 0;
 

@@ -16,10 +16,11 @@ public final class OperatorButtonPayloadHandler {
             return;
         }
 
-        if (!SubsidyMachinePayloadHandler.canConfigure(player)) {
+        if (!SubsidyMachinePayloadHandler.canConfigure(player, payload.blockPos())) {
             return;
         }
 
+        if (payload.keyRequirements().length != 4) return;
         BlockEntity blockEntity = player.level().getBlockEntity(payload.blockPos());
         if (blockEntity instanceof OperatorButtonBlockEntity operatorButtonBlockEntity) {
             operatorButtonBlockEntity.setKeyRequirements(payload.keyRequirements());

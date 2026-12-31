@@ -15,6 +15,10 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 public class EyecandyBlockEntityWrapper {
     private final BlockEyeCandy.EyeCandyBlockEntity blockEntity;
 
+    private final Direction direction;
+    private final boolean targeted;
+    private final int redstone;
+
     @Deprecated
     public final String prefabId;
     @Deprecated
@@ -34,6 +38,10 @@ public class EyecandyBlockEntityWrapper {
 
     public EyecandyBlockEntityWrapper(BlockEyeCandy.EyeCandyBlockEntity blockEntity) {
         this.blockEntity = blockEntity;
+        this.direction = IBlock.getStatePropertySafe(blockEntity.getBlockState(), HORIZONTAL_FACING);
+        HitResult hit = Minecraft.getInstance().hitResult;
+        this.targeted = hit instanceof BlockHitResult blockHit && blockHit.getBlockPos().equals(blockEntity.getBlockPos());
+        this.redstone = blockEntity.getLevel() == null ? 0 : blockEntity.getLevel().getBestNeighborSignal(blockEntity.getBlockPos());
         this.prefabId = blockEntity.getModelId();
         this.translateX = blockEntity.getTranslateX();
         this.translateY = blockEntity.getTranslateY();
@@ -85,12 +93,11 @@ public class EyecandyBlockEntityWrapper {
     }
 
     public Direction facing() {
-        return IBlock.getStatePropertySafe(blockEntity.getBlockState(), HORIZONTAL_FACING);
+        return direction;
     }
 
     public boolean isCrosshairTarget() {
-        HitResult hitResult = Minecraft.getInstance().hitResult;
-        return hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getBlockPos().equals(blockEntity.getBlockPos());
+        return targeted;
     }
 
     @Deprecated
@@ -109,12 +116,13 @@ public class EyecandyBlockEntityWrapper {
     }
 
     public int redstoneLevel() {
-        return blockEntity.getLevel() == null ? 0 : blockEntity.getLevel().getBestNeighborSignal(blockEntity.getBlockPos());
+        return redstone;
     }
 
     @ApiInternal
     public boolean removed() {
         return blockEntity.isRemoved()
+                || !java.util.Objects.equals(prefabId, blockEntity.getModelId())
                 || blockEntity.getLevel() == null
                 || blockEntity.getLevel().getBlockEntity(blockEntity.getBlockPos()) != blockEntity;
     }

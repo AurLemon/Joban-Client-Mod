@@ -84,7 +84,7 @@ public final class PidsPresetSelectScreen extends Screen {
             drawPresetTexture(guiGraphics, preset, previewLeft, previewTop, PREVIEW_WIDTH, PREVIEW_HEIGHT);
             guiGraphics.drawString(font, Component.literal(preset.id()), centerX - 32, cardTop + 24, 0x909090, false);
             if (preset.scripted()) {
-                int color = preset.usesNativeMvpRenderer() ? 0x70B070 : 0xE07070;
+                int color = preset.isSupportedInMvp() ? 0x70B070 : 0xE07070;
                 guiGraphics.drawString(font, Component.literal(preset.supportStatusText()), centerX - 32, cardTop + 34, color, false);
             }
         }
@@ -127,7 +127,7 @@ public final class PidsPresetSelectScreen extends Screen {
             guiGraphics.fill(x, y, x + width, y + height, 0xFF202020);
             return;
         }
-        guiGraphics.blit(preset.thumbnail(), x, y, 0, 0.0F, 0.0F, width, height, width, height);
+        PidsAnimation.preview(guiGraphics, preset.thumbnail(), x, y, width, height);
     }
 
     private int getListTop() {

@@ -140,6 +140,58 @@ public final class JCMClientConfig {
         }
     }
 
+    public void saveChanges(java.util.Map<TrackedValue<Boolean>, Boolean> changes) throws IOException {
+        List<String> lines = Files.readAllLines(CONFIG_PATH, StandardCharsets.UTF_8);
+        // Update only edited keys, preserving comments, unknown settings and other sections.
+        for (var entry : changes.entrySet()) {
+            String path = pathOf(entry.getKey());
+            int dot = path.indexOf('.');
+            String section = dot < 0 ? "" : path.substring(0, dot);
+            String key = path.substring(dot + 1);
+            int start = 0;
+            if (!section.isEmpty()) {
+                while (start < lines.size() && !stripComment(lines.get(start)).trim().equals("[" + section + "]")) start++;
+                if (start == lines.size()) lines.add("[" + section + "]");
+                start++;
+            }
+            boolean found = false;
+            int index = start;
+            for (; index < lines.size(); index++) {
+                String line = lines.get(index);
+                String content = stripComment(line).trim();
+                if (content.startsWith("[")) break;
+                int equals = content.indexOf('=');
+                if (equals > 0 && content.substring(0, equals).trim().equals(key)) {
+                    int comment = line.indexOf('#');
+                    lines.set(index, key + " = " + entry.getValue() + (comment < 0 ? "" : " " + line.substring(comment)));
+                    found = true;
+                }
+            }
+            if (!found) lines.add(index, key + " = " + entry.getValue());
+        }
+        if (changes.isEmpty()) return;
+        Path temp = Files.createTempFile(CONFIG_DIR, "client-", ".toml");
+        try {
+            Files.write(temp, lines, StandardCharsets.UTF_8);
+            Files.move(temp, CONFIG_PATH, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            changes.forEach(TrackedValue::setValue);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private String pathOf(TrackedValue<Boolean> setting) {
+        if (setting == disableRendering) return "disableRendering";
+        if (setting == mtrPatch.showDashboardTooltip) return "mtrPatch.showDashboardTooltip";
+        if (setting == mtrPatch.disableRailRendering) return "mtrPatch.disableRailRendering";
+        if (setting == debugMode) return "debugMode";
+        if (setting == scripting.skipScriptParsing) return "scripting.skipScriptParsing";
+        if (setting == scripting.scriptDebugMode) return "scripting.scriptDebugMode";
+        if (setting == scripting.showLogSource) return "scripting.showLogSource";
+        if (setting == mtrPatch.hideRidingVehicle) return "mtrPatch.hideRidingVehicle";
+        throw new IllegalArgumentException("Unknown client setting");
+    }
+
     private static void writeDefaultsIfMissing(JCMClientConfig config) {
         try {
             Files.createDirectories(CONFIG_DIR);

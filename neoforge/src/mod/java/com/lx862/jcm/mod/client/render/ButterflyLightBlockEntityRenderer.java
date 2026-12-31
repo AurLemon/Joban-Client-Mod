@@ -25,6 +25,7 @@ public final class ButterflyLightBlockEntityRenderer implements BlockEntityRende
 
     @Override
     public void render(ButterflyLightBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.disableRendering.value()) return;
         LongArrayList platformIds = new LongArrayList();
         PidsPlatformResolver.findNearbyPlatforms(blockEntity.getBlockPos()).forEach((long value) -> platformIds.add(value));
         if (platformIds.isEmpty()) {

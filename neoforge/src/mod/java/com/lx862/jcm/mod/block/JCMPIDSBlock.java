@@ -54,7 +54,11 @@ public abstract class JCMPIDSBlock extends BaseEntityBlock implements EntityBloc
             return baseState;
         }
         BlockPos otherPos = context.getClickedPos().relative(facing);
-        return context.getLevel().getBlockState(otherPos).canBeReplaced(context) ? baseState : null;
+        Level level = context.getLevel();
+        Player player = context.getPlayer();
+        if (!level.getWorldBorder().isWithinBounds(otherPos) || !level.hasChunkAt(otherPos)
+                || (player != null && !level.mayInteract(player, otherPos))) return null;
+        return level.getBlockState(otherPos).canBeReplaced(context) ? baseState : null;
     }
 
     @Override
@@ -75,7 +79,7 @@ public abstract class JCMPIDSBlock extends BaseEntityBlock implements EntityBloc
         if (player.isCreative() && !level.isClientSide() && hasSecondBlock()) {
             BlockPos otherPos = pos.relative(state.getValue(FACING));
             BlockState otherState = level.getBlockState(otherPos);
-            if (otherState.is(this)) {
+            if (otherState.is(this) && otherState.getValue(FACING) == state.getValue(FACING).getOpposite()) {
                 level.setBlock(otherPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
                         Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
             }

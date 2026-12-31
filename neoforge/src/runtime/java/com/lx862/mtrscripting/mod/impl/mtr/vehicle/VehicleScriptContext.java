@@ -20,7 +20,7 @@ public class VehicleScriptContext extends MTRScriptContext {
     private final VehicleScriptCallsHolder.Committer scriptCallsHolder;
     private final int[] myCars;
     private final String scriptEntryId;
-    private DataFetchMode dataFetchMode;
+    private volatile DataFetchMode dataFetchMode = DataFetchMode.ALL;
 
     @ApiInternal
     public VehicleScriptContext(VehicleExtension vehicleExtension, String scriptEntryId, int[] myCars, boolean fetchDataBeforeExecute) {
@@ -47,7 +47,10 @@ public class VehicleScriptContext extends MTRScriptContext {
             scriptCallsHolder.carBogieRenderers.put(i, carBogieRenderManagers);
         }
 
-        if(fetchDataBeforeExecute) {
+        String mode = com.lx862.mtrscripting.mod.resource.MTRContentResourceManager.fetchMode(scriptEntryId);
+        if (mode != null) {
+            dataFetchMode = DataFetchMode.valueOf(mode);
+        } else if(fetchDataBeforeExecute) {
             dataFetchMode = DataFetchMode.MANDATORY;
         }
     }

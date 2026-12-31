@@ -49,9 +49,9 @@ import java.util.Stack;
 
 @SuppressWarnings("unused")
 public class ScriptResourceUtil {
-    private static final Stack<ResourceLocation> scriptLocationStack = new Stack<>();
-    private static Context activeContext;
-    private static Scriptable activeScope;
+    private static final ThreadLocal<Stack<ResourceLocation>> scriptLocationStack = ThreadLocal.withInitial(Stack::new);
+    private static final ThreadLocal<Context> activeContext = new ThreadLocal<>();
+    private static final ThreadLocal<Scriptable> activeScope = new ThreadLocal<>();
 
     private static final FontRenderContext FONT_CONTEXT = new FontRenderContext(new AffineTransform(), true, false);
     private static final ResourceLocation NOTO_SANS_CJK_LOCATION = ResourceLocation.fromNamespaceAndPath("mtr", "font/noto-sans-cjk-tc-medium.otf");
@@ -63,26 +63,30 @@ public class ScriptResourceUtil {
 
     @ApiInternal
     public static void beginParseScript(Context context, Scriptable scope) {
-        if(activeContext != null || activeScope != null) throw new IllegalStateException("Must call finishParseScript() before beginParseScript()!");
-        activeContext = context;
-        activeScope = scope;
+        if(activeContext.get() != null || activeScope.get() != null) throw new IllegalStateException("Must call finishParseScript() before beginParseScript()!");
+        activeContext.set(context);
+        activeScope.set(scope);
     }
 
     @ApiInternal
     public static void finishParseScript() {
-        activeContext = null;
-        activeScope = null;
+        activeContext.remove();
+        activeScope.remove();
+        scriptLocationStack.remove();
     }
 
     @ApiInternal
     public static void executeScript(Context rhinoCtx, Scriptable scope, ResourceLocation scriptLocation, String script) {
-        scriptLocationStack.push(scriptLocation);
-        rhinoCtx.evaluateString(scope, script, scriptLocation.getNamespace() + ":" + scriptLocation.getPath(), 1, null);
-        scriptLocationStack.pop();
+        scriptLocationStack.get().push(scriptLocation);
+        try {
+            rhinoCtx.evaluateString(scope, script, scriptLocation.getNamespace() + ":" + scriptLocation.getPath(), 1, null);
+        } finally {
+            scriptLocationStack.get().pop();
+        }
     }
 
     public static void includeScript(Object pathOrIdentifier) {
-        if (activeContext == null) throw new RuntimeException(
+        if (activeContext.get() == null) throw new RuntimeException(
             "Cannot use include() in Runtime Stage, as all scripts has been parsed and finalized at this point!"
         );
         ResourceLocation identifier;
@@ -93,7 +97,7 @@ public class ScriptResourceUtil {
         }
         DataReaderJS scriptFile = read(identifier);
         if(scriptFile == null) throw new IllegalStateException(String.format("Failed to include script %s:%s as it is not found.", identifier.getNamespace(), identifier.getPath()));
-        executeScript(activeContext, activeScope, identifier, scriptFile.asString());
+        executeScript(activeContext.get(), activeScope.get(), identifier, scriptFile.asString());
     }
 
     public static void print(@ValueNullable Object... objs) {
@@ -126,10 +130,10 @@ public class ScriptResourceUtil {
     }
 
     public static ResourceLocation idr(String textForm) {
-        if (scriptLocationStack.empty()) throw new RuntimeException(
+        if (scriptLocationStack.get().empty()) throw new RuntimeException(
                 "Cannot use idr/idRelative in functions."
         );
-        ResourceLocation id = scriptLocationStack.peek();
+        ResourceLocation id = scriptLocationStack.get().peek();
         return resolveRelativePath(id, textForm);
     }
 
@@ -296,7 +300,7 @@ public class ScriptResourceUtil {
                 result = var10000 + ".png";
             }
 
-            return ResourceLocation.fromNamespaceAndPath(baseFile.getNamespace(), FileSystems.getDefault().getPath(baseFile.getPath()).getParent().resolve(result).normalize().toString().replace('\\', '/'));
+            return ResourceLocation.fromNamespaceAndPath(baseFile.getNamespace(), FileSystems.getDefault().getPath(baseFile.getPath()).resolveSibling(result).normalize().toString().replace('\\', '/'));
         }
     }
 

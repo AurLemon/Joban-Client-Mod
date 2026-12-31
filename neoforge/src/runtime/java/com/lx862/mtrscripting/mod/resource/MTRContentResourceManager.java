@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 
 public class MTRContentResourceManager {
-    private static final JsonParser JSON_PARSER = new JsonParser();
     private static final String MTR_MOD_ID = "mtr";
     private static final String NTE_MOD_ID = "nte";
 
@@ -39,17 +38,20 @@ public class MTRContentResourceManager {
     private static final Map<String, String> vehicleScriptIds = new HashMap<>();
     private static final Map<String, String> eyecandyScriptIds = new HashMap<>();
 
+    private static final Map<String, String> fetchModes = new HashMap<>();
     private static final List<String> vehicleScriptsForPrefetching = new ObjectArrayList<>();
     private static final List<String> vehiclesWithDisplayCubeHidden = new ObjectArrayList<>();
 
     public static void reload() {
         MTRScriptingMod.LOGGER.info("[MTR Scripting via JCM] Loading MTR Vehicle/Eyecandy scripts...");
+        com.lx862.mtrscripting.core.util.model.ModelManagerJS.reset();
         eyecandyScripts.clear();
         vehicleScripts.clear();
         vehicleScriptIds.clear();
         eyecandyScriptIds.clear();
         vehiclesWithDisplayCubeHidden.clear();
         vehicleScriptsForPrefetching.clear();
+        fetchModes.clear();
         VehicleDataCache.clearData();
 
         if (ScriptConfigAccess.skipScriptParsing()) {
@@ -60,8 +62,13 @@ public class MTRContentResourceManager {
                 consoleJS.time("MTR Script Load Time");
             }
             readNteEyecandy();
-            readMtrCustomResources(false);
-            readMtrCustomResources(true);
+            // An object and its referenced script may be supplied by different packs.
+            var vehicles = new java.util.LinkedHashMap<String, JsonObject>();
+            var objects = new java.util.LinkedHashMap<String, JsonObject>();
+            readMtrCustomResources(false, vehicles, objects);
+            readMtrCustomResources(true, vehicles, objects);
+            parseReferencedScripts(vehicles, vehicleScriptIds, vehicleScripts, true);
+            parseReferencedScripts(objects, eyecandyScriptIds, eyecandyScripts, false);
             if (ScriptConfigAccess.scriptDebugMode()) {
                 consoleJS.timeEnd("MTR Script Load Time");
             }
@@ -77,7 +84,7 @@ public class MTRContentResourceManager {
             .forEach((identifier, resource) -> {
                 try (InputStream inputStream = resource.open();
                      InputStreamReader isp = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
-                    final JsonObject rootObject = JSON_PARSER.parse(isp).getAsJsonObject();
+                    final JsonObject rootObject = JsonParser.parseReader(isp).getAsJsonObject();
 
                     if (rootObject.has("model")) {
                         String id = FilenameUtils.getBaseName(identifier.getPath());
@@ -89,12 +96,14 @@ public class MTRContentResourceManager {
                     } else {
                         for (Map.Entry<String, JsonElement> entry : rootObject.entrySet()) {
                             final String id = entry.getKey();
-                            final JsonObject entryObject = entry.getValue().getAsJsonObject();
-
-                            ParsedScript ps = tryParseScript(id, "eyecandy", "Block", entryObject, false, false);
-                            if (ps != null) {
-                                eyecandyScriptIds.put(id, id);
-                                eyecandyScripts.put(id, ps);
+                            try {
+                                var script = tryParseScript(id, "eyecandy", "Block", entry.getValue().getAsJsonObject(), false, false);
+                                if (script != null) {
+                                    eyecandyScriptIds.put(id, id);
+                                    eyecandyScripts.put(id, script);
+                                }
+                            } catch (RuntimeException error) {
+                                logError("reading NTE object " + id, error);
                             }
                         }
                     }
@@ -104,146 +113,97 @@ public class MTRContentResourceManager {
             });
     }
 
-    private static void readMtrCustomResources(boolean pendingMigration) {
+    private static void readMtrCustomResources(boolean pendingMigration, Map<String, JsonObject> vehicles,
+            Map<String, JsonObject> objects) {
         final String resourcePath = (pendingMigration ? CustomResourceLoader.CUSTOM_RESOURCES_PENDING_MIGRATION_ID : CustomResourceLoader.CUSTOM_RESOURCES_ID) + ".json";
         List<Resource> resources = Minecraft.getInstance().getResourceManager().getResourceStack(ResourceLocation.fromNamespaceAndPath(MTR_MOD_ID, resourcePath));
         for (Resource resource : resources) {
             try (InputStream inputStream = resource.open();
                  InputStreamReader isp = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
-                final JsonObject rootObject = JSON_PARSER.parse(isp).getAsJsonObject();
-                final boolean isVehicleLegacyResource = rootObject.has("custom_trains"); // Whether train format are in MTR 3
-                final JsonElement vehicleElement = isVehicleLegacyResource ? rootObject.get("custom_trains") : rootObject.get("vehicles");
-                final JsonElement objectsElement = rootObject.get("objects");
-                VehicleScriptResourceHelper.VehicleScriptResourceIndex resourceIndex =
-                        VehicleScriptResourceHelper.parseMtr4VehicleResources(rootObject);
-
-                if(vehicleElement != null) {
-                    if(isVehicleLegacyResource) { // MTR 3
-                        final JsonObject vehicleObject = vehicleElement.getAsJsonObject();
-                        for (Map.Entry<String, JsonElement> map : vehicleObject.entrySet()) {
-                            String baseId = "mtr_custom_train_" + map.getKey();
-                            try {
-                                JsonObject vehicleResource = map.getValue().getAsJsonObject();
-                                if(vehicleResource.has("script_id")) { // Referencing a (presumably already-parsed) script entry defined in MTR 4 format
-                                    String scriptIdOverride = vehicleResource.get("script_id").getAsString();
-                                    vehicleScriptIds.put(baseId + "_cab_1", scriptIdOverride);
-                                    vehicleScriptIds.put(baseId + "_cab_2", scriptIdOverride);
-                                    vehicleScriptIds.put(baseId + "_cab_3", scriptIdOverride);
-                                    vehicleScriptIds.put(baseId + "_trailer", scriptIdOverride);
-                                } else {
-                                    ParsedScript parsedScript = tryParseScript(baseId, "vehicle", "Vehicle", vehicleResource, false, true);
-                                    if (parsedScript != null) {
-                                        vehicleScripts.put(baseId, parsedScript);
-                                        vehicleScriptsForPrefetching.add(baseId);
-                                        vehicleScriptIds.put(baseId + "_cab_1", baseId);
-                                        vehicleScriptIds.put(baseId + "_cab_2", baseId);
-                                        vehicleScriptIds.put(baseId + "_cab_3", baseId);
-                                        vehicleScriptIds.put(baseId + "_trailer", baseId);
-                                    }
+                final JsonObject rootObject = JsonParser.parseReader(isp).getAsJsonObject();
+                if (rootObject.has("custom_trains") && rootObject.get("custom_trains").isJsonObject()) {
+                    rootObject.getAsJsonObject("custom_trains").entrySet().forEach(entry -> {
+                        String id = "mtr_custom_train_" + entry.getKey();
+                        try {
+                            JsonObject legacy = new JsonObject();
+                            legacy.add(entry.getKey(), entry.getValue());
+                            JsonObject single = new JsonObject();
+                            single.add("custom_trains", legacy);
+                            indexVehicles(single);
+                            JsonObject data = entry.getValue().getAsJsonObject();
+                            if (!data.has("script_id")) {
+                                boolean snake = data.has("script_files") || data.has("script_texts");
+                                var script = tryParseScript(id, "vehicle", "Vehicle", data, false, snake);
+                                if (script != null) {
+                                    vehicleScripts.put(id, script);
+                                    vehicleScriptsForPrefetching.add(id);
                                 }
-
-                                // Allow hiding display cube, so scripts can render their own, even with MTR's built-in model
-                                boolean shouldHideDisplayCube = vehicleResource.has("hide_display_cube") && vehicleResource.get("hide_display_cube").getAsBoolean();
-                                if(shouldHideDisplayCube) {
-                                    vehiclesWithDisplayCubeHidden.add(baseId + "_cab_1");
-                                    vehiclesWithDisplayCubeHidden.add(baseId + "_cab_2");
-                                    vehiclesWithDisplayCubeHidden.add(baseId + "_cab_3");
-                                    vehiclesWithDisplayCubeHidden.add(baseId + "_trailer");
-                                }
-                            } catch (Exception e) {
-                                logError("parsing legacy vehicle script '" + baseId + "' in mtr_custom_resources.json", e);
                             }
+                        } catch (RuntimeException error) {
+                            logError("parsing legacy vehicle " + id, error);
                         }
-                    } else { // MTR 4
-                        vehicleScriptIds.putAll(resourceIndex.vehicleScriptIds());
-                        vehiclesWithDisplayCubeHidden.addAll(resourceIndex.vehiclesWithHiddenDisplayParts());
-                    }
+                    });
                 }
-
-                if (!isVehicleLegacyResource) {
-                    parseMtr4VehicleScripts(rootObject, resourceIndex);
-                }
-
-                // Validation
-                for(Map.Entry<String, String> vehicleEntry : vehicleScriptIds.entrySet()) {
-                    String entryId = vehicleEntry.getKey();
-                    String scriptEntryId = vehicleEntry.getValue();
-
-                    if(!vehicleScripts.containsKey(scriptEntryId)) {
-                        MTRScriptingMod.LOGGER.warn("[MTR Scripting via JCM] Vehicle script \"{}\" is either missing or failed to load! (Used by vehicle {})", scriptEntryId, entryId);
-                    }
-                }
-
-                // Parse MTR 4 Eyecandy
-                if(objectsElement != null) { // Only MTR 4 specifies eyecandy in mtr_custom_resources
-                    final JsonElement scriptsElement = rootObject.get("objectScripts");
-                    JsonArray eyecandyObjects = objectsElement.getAsJsonArray();
-                    for(JsonElement jsonElement : eyecandyObjects) {
-                        final JsonObject entryObject = jsonElement.getAsJsonObject();
-                        final String id = entryObject.get("id").getAsString();
-                        if(entryObject.has("scriptId")) { // For MTR 4, we put all scripting related fields into a sub-entry
-                            String scriptId = entryObject.get("scriptId").getAsString();
-                            eyecandyScriptIds.put(id, scriptId);
-                        }
-                    }
-
-                    if(scriptsElement != null) {
-                        JsonArray scriptArray = scriptsElement.getAsJsonArray();
-                        for(JsonElement entryElement : scriptArray) {
-                            JsonObject scriptObject = entryElement.getAsJsonObject();
-                            String scriptEntryId = scriptObject.get("id").getAsString();
-                            boolean entryReferenced = eyecandyScriptIds.values().stream().anyMatch(e -> e.equals(scriptEntryId));
-
-                            if(entryReferenced) {
-                                ParsedScript parsedScript = tryParseScript(scriptEntryId, "eyecandy", "Block", scriptObject, true, false);
-                                if(parsedScript != null) eyecandyScripts.put(scriptEntryId, parsedScript);
-                            } else {
-                                MTRScriptingMod.LOGGER.warn("[MTR Scripting via JCM] Skip parsing eyecandy scripts \"{}\", which is not referenced by any eyecandy object!", scriptEntryId);
-                            }
-                        }
-                    }
-
-                    // Validation
-                    for(Map.Entry<String, String> scriptEntry : eyecandyScriptIds.entrySet()) {
-                        String entryId = scriptEntry.getKey();
-                        String scriptEntryId = scriptEntry.getValue();
-
-                        if(!eyecandyScripts.containsKey(scriptEntryId)) {
-                            MTRScriptingMod.LOGGER.warn("[MTR Scripting via JCM] Eyecandy script \"{}\" is either missing or failed to load! (Used by entry {})", scriptEntryId, entryId);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                logError("parsing scripts in mtr_custom_resources.json", e);
+                readEntries(rootObject, "vehicles", (id, entry) -> {
+                    JsonArray array = new JsonArray();
+                    array.add(entry);
+                    JsonObject single = new JsonObject();
+                    single.add("vehicles", array);
+                    indexVehicles(single);
+                });
+                readEntries(rootObject, "objects", (id, entry) -> {
+                    if (entry.has("scriptId")) eyecandyScriptIds.put(id, entry.get("scriptId").getAsString());
+                });
+                readEntries(rootObject, "vehicleScripts", vehicles::put);
+                readEntries(rootObject, "objectScripts", objects::put);
+            } catch (Exception error) {
+                logError("parsing scripts from " + resource.sourcePackId(), error);
             }
         }
     }
 
-    private static void parseMtr4VehicleScripts(JsonObject rootObject, VehicleScriptResourceHelper.VehicleScriptResourceIndex resourceIndex) {
-        final JsonElement scriptsElement = rootObject.get("vehicleScripts");
-        vehicleScriptIds.putAll(resourceIndex.vehicleScriptIds());
-        vehiclesWithDisplayCubeHidden.addAll(resourceIndex.vehiclesWithHiddenDisplayParts());
+    private static void indexVehicles(JsonObject root) {
+        var index = VehicleScriptResourceHelper.parseMtr4VehicleResources(root);
+        vehicleScriptIds.putAll(index.vehicleScriptIds());
+        vehiclesWithDisplayCubeHidden.addAll(index.vehiclesWithHiddenDisplayParts());
+    }
 
-        if (scriptsElement == null) {
-            return;
-        }
-
-        JsonArray scriptArray = scriptsElement.getAsJsonArray();
-        for (JsonElement entryElement : scriptArray) {
-            JsonObject scriptObject = entryElement.getAsJsonObject();
-            String scriptEntryId = scriptObject.get("id").getAsString();
-            if (resourceIndex.shouldParseScript(scriptEntryId)) {
-                ParsedScript parsedScript = tryParseScript(scriptEntryId, "vehicle", "Vehicle", scriptObject, true, false);
-                if (parsedScript != null) {
-                    vehicleScripts.put(scriptEntryId, parsedScript);
-                    if (resourceIndex.shouldPrefetchData(scriptEntryId)) {
-                        vehicleScriptsForPrefetching.add(scriptEntryId);
-                    }
-                }
-            } else {
-                MTRScriptingMod.LOGGER.warn("[MTR Scripting via JCM] Skip parsing vehicle scripts \"{}\", which is not referenced by any vehicle!", scriptEntryId);
+    private static void readEntries(JsonObject root, String field, java.util.function.BiConsumer<String, JsonObject> consumer) {
+        if (!root.has(field) || !root.get(field).isJsonArray()) return;
+        for (JsonElement element : root.getAsJsonArray(field)) {
+            try {
+                JsonObject entry = element.getAsJsonObject();
+                consumer.accept(entry.get("id").getAsString(), entry);
+            } catch (RuntimeException error) {
+                logError("reading " + field + " entry", error);
             }
         }
+    }
+
+    private static void parseReferencedScripts(Map<String, JsonObject> definitions, Map<String, String> mappings,
+            Map<String, ParsedScript> output, boolean vehicle) {
+        var referenced = new java.util.HashSet<>(mappings.values());
+        definitions.forEach((id, data) -> {
+            try {
+                if (!referenced.contains(id) && !(data.has("forceLoad") && data.get("forceLoad").getAsBoolean())) return;
+                boolean prefetch = vehicle && !(data.has("skipDataPrefetching") && data.get("skipDataPrefetching").getAsBoolean());
+                String mode = vehicle && data.has("dataFetchMode")
+                        ? com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleScriptContext.DataFetchMode.valueOf(data.get("dataFetchMode").getAsString()).name()
+                        : null;
+                ParsedScript script = tryParseScript(id, vehicle ? "vehicle" : "eyecandy",
+                        vehicle ? "Vehicle" : "Block", data, true, false);
+                if (script != null) {
+                    output.put(id, script);
+                    if (mode != null) fetchModes.put(id, mode);
+                    if (prefetch) vehicleScriptsForPrefetching.add(id);
+                }
+            } catch (RuntimeException error) {
+                logError("reading script " + id, error);
+            }
+        });
+        mappings.forEach((id, script) -> {
+            if (!output.containsKey(script)) MTRScriptingMod.LOGGER.warn("Missing script {} for {}", script, id);
+        });
     }
 
     private static ParsedScript tryParseScript(String id, String scriptType, String contextName, JsonObject jsonObject, boolean isParsingMTR4, boolean useSnakeCase) {
@@ -256,14 +216,14 @@ public class MTRContentResourceManager {
             // Parse script input and pass to the script
             if(jsonObject.has(scriptInputKey)) {
                 String str = jsonObject.get(scriptInputKey).toString();
-                ResourceLocation scriptLocationSource = MTRScriptingMod.id("internal/script_input/" + scriptType + "/" + id);
+                ResourceLocation scriptLocationSource = MTRScriptingMod.id("internal/script_input/" + scriptType + "/" + Integer.toUnsignedString(id.hashCode()));
                 scripts.add(new ScriptContent(scriptLocationSource, "const SCRIPT_INPUT = " + str + ";"));
             }
 
             if(jsonObject.has(scriptTextsKey)) {
                 JsonArray scriptTextArray = jsonObject.get(scriptTextsKey).getAsJsonArray();
                 for(int i = 0; i < scriptTextArray.size(); i++) {
-                    ResourceLocation scriptLocationSource = MTRScriptingMod.id("internal/script_texts/" + scriptType + "/" + id + "/line" + i);
+                    ResourceLocation scriptLocationSource = MTRScriptingMod.id("internal/script_texts/" + scriptType + "/" + Integer.toUnsignedString(id.hashCode()) + "/line" + i);
                     String scriptText = scriptTextArray.get(i).getAsString();
                     scripts.add(new ScriptContent(scriptLocationSource, scriptText));
                 }
@@ -326,6 +286,10 @@ public class MTRContentResourceManager {
 
     public static boolean shouldHideDisplayParts(String vehicleId) {
         return vehiclesWithDisplayCubeHidden.contains(vehicleId);
+    }
+
+    public static String fetchMode(String scriptId) {
+        return fetchModes.get(scriptId);
     }
 
     public static boolean shouldPrefetchVehicleData(String vehicleScriptId) {

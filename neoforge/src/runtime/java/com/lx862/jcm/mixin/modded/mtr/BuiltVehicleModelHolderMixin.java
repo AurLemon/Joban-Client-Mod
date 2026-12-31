@@ -63,6 +63,8 @@ public class BuiltVehicleModelHolderMixin {
             return;
         }
 
+        if (carNumber < 0 || carNumber >= vehicle.vehicleExtraData.immutableVehicleCars.size()) return;
+        com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleVisibility.mark(vehicle.getId(), carNumber);
         VehicleCar vehicleCar = vehicle.vehicleExtraData.immutableVehicleCars.get(carNumber);
         String scriptGroupId = MTRContentResourceManager.getVehicleScriptEntryId(vehicleCar.getVehicleId());
         if (scriptGroupId == null) {
@@ -93,7 +95,7 @@ public class BuiltVehicleModelHolderMixin {
             if (soundBasePos != null) {
                 carSoundManager.invoke(world, soundBasePos);
             }
-            carSoundManager.reset();
+            else carSoundManager.reset();
         }
     }
 
@@ -103,7 +105,9 @@ public class BuiltVehicleModelHolderMixin {
         double z = 0;
         int total = 0;
 
-        ObjectArrayList<Vehicle.BogiePosition> bogiePoses = vehicle.getSmoothedVehicleCarsAndPositions(0).get(carNumber).right();
+        var cars = vehicle.getSmoothedVehicleCarsAndPositions(0);
+        if (carNumber < 0 || carNumber >= cars.size()) return null;
+        ObjectArrayList<Vehicle.BogiePosition> bogiePoses = cars.get(carNumber).right();
         for (Vehicle.BogiePosition bogiePos : bogiePoses) {
             Vector position1 = bogiePos.positionAndTiltAngle1().position();
             Vector position2 = bogiePos.positionAndTiltAngle2().position();

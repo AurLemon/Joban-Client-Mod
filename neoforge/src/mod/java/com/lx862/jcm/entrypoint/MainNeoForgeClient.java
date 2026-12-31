@@ -18,8 +18,12 @@ import org.mtr.neoforge.ModEventBusClient;
 public final class MainNeoForgeClient {
     private static final Logger LOGGER = LoggerFactory.getLogger("Joban Client Mod");
 
-    public MainNeoForgeClient(IEventBus modEventBus) {
+    public MainNeoForgeClient(IEventBus modEventBus, net.neoforged.fml.ModContainer container) {
         JCMClientConfig.init();
+        modEventBus.addListener(com.lx862.mtrscripting.mod.gui.MTRScriptDebugOverlay::registerKeys);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(com.lx862.mtrscripting.mod.gui.MTRScriptDebugOverlay::render);
+        container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
+                (mod, parent) -> new com.lx862.jcm.mod.client.screen.ClientConfigScreen(parent));
         NeoForgeNetworking.registerClient();
         JCMClientScreens.register();
         MTRScriptingMod.init();

@@ -20,7 +20,7 @@ public class NTETrainWrapper extends VehicleWrapper {
         int carCount = getCarCount();
         this.lastCarPosition = new ScriptVector3f[carCount];
         this.lastCarRotation = new ScriptVector3f[carCount];
-        for(int i = 0; i < carCount; i++) {
+        for(int i = 0; i < Math.min(carCount, posAndRotations.size()); i++) {
             PositionAndRotation posAndRotation = posAndRotations.get(i);
             lastCarPosition[i] = new ScriptVector3f(posAndRotation.position);
             lastCarRotation[i] = new ScriptVector3f((float)posAndRotation.pitch, (float)(Math.PI + posAndRotation.yaw), 0);
@@ -94,7 +94,7 @@ public class NTETrainWrapper extends VehicleWrapper {
     }
     @Deprecated
     public double accelerationConstant() {
-        return (getServiceAcceleration() * 1000 * 1000) / (1/400d);
+        return (getServiceAcceleration() * 1000 * 1000) / 400d;
     }
     @Deprecated
     public double railProgress() {

@@ -19,7 +19,7 @@ public final class PidsProjectorPayloadHandler {
         if (!(contextPlayer instanceof ServerPlayer player)) {
             return;
         }
-        if (!SubsidyMachinePayloadHandler.canConfigure(player)) {
+        if (!SubsidyMachinePayloadHandler.canConfigure(player, payload.blockPos())) {
             return;
         }
 
@@ -30,7 +30,12 @@ public final class PidsProjectorPayloadHandler {
 
         BlockEntity blockEntity = player.level().getBlockEntity(payload.blockPos());
         if (blockEntity instanceof PIDSProjectorBlockEntity projectorBlockEntity) {
-            String resolvedPresetId = PidsPresetResolver.resolvePresetId(
+            if (payload.customMessages().length != projectorBlockEntity.getRowAmount()
+                    || payload.rowHidden().length != projectorBlockEntity.getRowAmount()
+                    || !Double.isFinite(payload.offsetX()) || !Double.isFinite(payload.offsetY()) || !Double.isFinite(payload.offsetZ())
+                    || !Double.isFinite(payload.rotateX()) || !Double.isFinite(payload.rotateY()) || !Double.isFinite(payload.rotateZ())
+                    || !Double.isFinite(payload.scale())) return;
+            String resolvedPresetId = PidsPresetResolver.forStorage(
                     projectorBlockEntity.getPIDSType(),
                     payload.presetId(),
                     projectorBlockEntity.getDefaultPresetId(),

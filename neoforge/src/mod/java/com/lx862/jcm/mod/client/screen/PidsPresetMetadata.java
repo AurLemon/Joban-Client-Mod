@@ -39,14 +39,14 @@ public record PidsPresetMetadata(
     }
 
     public boolean isSupportedInMvp() {
-        return !scripted || usesNativeMvpRenderer();
+        return !scripted || !scriptFiles.isEmpty() || !scriptTexts.isEmpty();
     }
 
     public String supportStatusText() {
         if (!scripted) {
             return "Built-in static preset";
         }
-        return usesNativeMvpRenderer() ? "Script preset, native compatibility renderer active" : "Script preset, runtime support not migrated";
+        return usesNativeMvpRenderer() ? "Script preset, native compatibility renderer active" : "Script preset";
     }
 
     public boolean isRowHidden(int rowIndex) {

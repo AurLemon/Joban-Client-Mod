@@ -45,6 +45,10 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
     private static final EnumProperty<ThirdPart> THIRD = EnumProperty.create("third", ThirdPart.class);
     private static final Map<UUID, Integer> DISCOUNT_LIST = new HashMap<>();
 
+    public static void clearServerState() {
+        DISCOUNT_LIST.clear();
+    }
+
     public FareSaverBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(THIRD, ThirdPart.LOWER));
@@ -64,7 +68,7 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (!level.getBlockState(pos.above()).canBeReplaced(context) || !level.getBlockState(pos.above(2)).canBeReplaced(context)) {
+        if (level.isOutsideBuildHeight(pos.above(2)) || !level.getBlockState(pos.above()).canBeReplaced(context) || !level.getBlockState(pos.above(2)).canBeReplaced(context)) {
             return null;
         }
         return defaultBlockState()
@@ -108,7 +112,12 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
             return InteractionResult.SUCCESS;
         }
 
-        BlockEntity blockEntity = level.getBlockEntity(pos);
+        BlockPos base = pos.below(state.getValue(THIRD).ordinal());
+        BlockState owner = level.getBlockState(base);
+        if (!owner.is(this) || owner.getValue(THIRD) != ThirdPart.LOWER || owner.getValue(FACING) != state.getValue(FACING)) {
+            return InteractionResult.PASS;
+        }
+        BlockEntity blockEntity = level.getBlockEntity(base);
         if (!(blockEntity instanceof FareSaverBlockEntity fareSaverBlockEntity)) {
             return InteractionResult.PASS;
         }
@@ -117,7 +126,7 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
             if (player instanceof ServerPlayer serverPlayer) {
                 PacketDistributor.sendToPlayer(
                         serverPlayer,
-                        new OpenFareSaverScreenPayload(pos, fareSaverBlockEntity.getPrefix(), fareSaverBlockEntity.getDiscount()));
+                        new OpenFareSaverScreenPayload(base, fareSaverBlockEntity.getPrefix(), fareSaverBlockEntity.getDiscount()));
             }
         }, () -> {
             UUID playerUuid = player.getUUID();
@@ -168,7 +177,9 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
             };
             for (int i = 0; i < 3; i++) {
                 BlockPos targetPos = basePos.above(i);
-                if (!targetPos.equals(pos) && level.getBlockState(targetPos).is(this)) {
+                BlockState target = level.getBlockState(targetPos);
+                if (!targetPos.equals(pos) && target.is(this) && target.getValue(THIRD).ordinal() == i
+                        && target.getValue(FACING) == state.getValue(FACING)) {
                     level.setBlock(targetPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
                         Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
                 }

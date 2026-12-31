@@ -45,7 +45,7 @@ public record RequestMtrDataPayload(long[] stationIds, long[] sidingIds, long[] 
     }
 
     private static long[] readLongArray(RegistryFriendlyByteBuf buffer) {
-        long[] values = new long[buffer.readVarInt()];
+        long[] values = new long[PayloadCounts.read(buffer)];
         for (int i = 0; i < values.length; i++) {
             values[i] = buffer.readVarLong();
         }

@@ -42,6 +42,10 @@ public final class SubsidyMachineBlock extends BaseEntityBlock implements Entity
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final Map<UUID, Long> LAST_USE_TICKS = new HashMap<>();
 
+    public static void clearServerState() {
+        LAST_USE_TICKS.clear();
+    }
+
     public SubsidyMachineBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
@@ -122,7 +126,8 @@ public final class SubsidyMachineBlock extends BaseEntityBlock implements Entity
             }
         }, () -> {
             long currentTick = level.getGameTime();
-            long elapsedSeconds = (currentTick - LAST_USE_TICKS.getOrDefault(player.getUUID(), 0L)) / 20L;
+            Long previous = LAST_USE_TICKS.get(player.getUUID());
+            long elapsedSeconds = previous == null ? Long.MAX_VALUE : Math.max(0, currentTick - previous) / 20L;
             int cooldown = subsidyMachineBlockEntity.getCooldown();
 
             if (elapsedSeconds >= cooldown) {
