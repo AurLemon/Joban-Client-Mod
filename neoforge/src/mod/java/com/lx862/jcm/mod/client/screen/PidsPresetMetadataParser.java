@@ -42,6 +42,10 @@ public final class PidsPresetMetadataParser {
                     if (preset.id().isBlank()) throw new IllegalArgumentException("Blank preset ID");
                     PidsPresetCatalog.TextOverflowMode.valueOf(preset.textOverflowMode());
                     net.minecraft.resources.ResourceLocation.parse(preset.font());
+                    for (String path : preset.scriptFiles()) {
+                        if (path.isBlank()) throw new IllegalArgumentException("Blank PIDS script location");
+                        net.minecraft.resources.ResourceLocation.parse(path);
+                    }
                     if (!preset.scripted() && preset.background() == null) throw new IllegalArgumentException("Missing PIDS background");
                     if (preset.background() != null) net.minecraft.resources.ResourceLocation.parse(preset.background());
                     if (preset.thumbnail() != null) net.minecraft.resources.ResourceLocation.parse(preset.thumbnail());

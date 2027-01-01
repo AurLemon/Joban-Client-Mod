@@ -1,9 +1,12 @@
 package com.lx862.jcm.mixin.modded.mtr;
 
+import com.lx862.jcm.mod.client.render.RailOcclusion;
 import com.lx862.jcm.mod.config.JCMClientConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Locale;
+import java.util.function.Consumer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import org.mtr.core.data.Rail;
 import org.mtr.core.data.RailMath;
 import org.mtr.render.RenderRails;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,6 +14,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -27,6 +31,14 @@ abstract class RenderRailsMixin {
     private static void jcmDisableRails(CallbackInfo callback) {
         jcmGradient = Double.NaN;
         if (JCMClientConfig.INSTANCE.mtrPatch.disableRailRendering.value()) callback.cancel();
+    }
+
+    // beta.2 removed the rail worker queue. Wrap only the final list after MTR's distance filter.
+    @ModifyArg(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/phys/Vec3;)V",
+            at = @At(value = "INVOKE", target = "Lorg/mtr/libraries/it/unimi/dsi/fastutil/objects/ObjectArrayList;forEach(Ljava/util/function/Consumer;)V", ordinal = 0),
+            index = 0, require = 0)
+    private static Consumer<Rail> jsblock$filterRails(Consumer<Rail> original) {
+        return JCMClientConfig.INSTANCE.mtrPatch.railCullingImprovement.value() ? RailOcclusion.filter(original) : original;
     }
 
     // beta.2 obtains the preview length once and draws the same stats at both endpoints.

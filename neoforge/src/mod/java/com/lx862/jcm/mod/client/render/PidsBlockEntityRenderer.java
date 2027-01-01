@@ -124,6 +124,8 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         // Faces have local outward normal -Z. Cull before submitting any no-cull
         // font or panel vertices, independent of the caller's camera matrix.
         Matrix4f face = local.last().pose();
+        if (!face.isFinite()) return;
+        if (!backFace) renderGuides(blockEntity, poseStack.last(), bufferSource, face, displayWidth, displayHeight);
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double dx = camera.x - blockEntity.getBlockPos().getX() - face.m30();
         double dy = camera.y - blockEntity.getBlockPos().getY() - face.m31();
@@ -164,6 +166,9 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                 arrivalIndex++;
             }
         }
+    }
+
+    protected void renderGuides(T blockEntity, PoseStack.Pose pose, MultiBufferSource buffers, Matrix4f face, float width, float height) {
     }
 
     protected void applyAdditionalTransforms(T blockEntity, PoseStack poseStack) {

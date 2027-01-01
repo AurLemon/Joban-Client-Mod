@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.mtr.data.IGui;
 import org.mtr.render.MainRenderer;
@@ -66,7 +67,7 @@ public final class ModelJS implements AutoCloseable {
                     var pose = stack.last();
                     for (var v : batch.vertices) {
                         consumer.addVertex(pose, v.x(), v.y(), v.z()).setColor(v.color()).setUv(v.u(), v.v())
-                                .setLight(packed).setNormal(pose, v.nx(), v.ny(), v.nz());
+                                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(packed).setNormal(pose, v.nx(), v.ny(), v.nz());
                     }
                 } finally {
                     stack.popPose();

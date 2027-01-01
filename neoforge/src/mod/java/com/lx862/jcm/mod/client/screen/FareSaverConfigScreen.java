@@ -57,12 +57,11 @@ public final class FareSaverConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int centerX = width / 2;
         int top = height / 2 - 40;
-        guiGraphics.drawCenteredString(font, title, centerX, top - 20, 0xFFFFFF);
+        guiGraphics.drawCenteredString(font, title, centerX, top - 30, 0xFFFFFF);
         guiGraphics.drawString(font, Component.translatable("gui.jsblock.faresaver.prefix"), centerX - 100, top - 12, 0xA0A0A0, false);
         guiGraphics.drawString(font, Component.translatable("gui.jsblock.faresaver.discount"), centerX - 100, top + 22, 0xA0A0A0, false);
     }
@@ -87,7 +86,7 @@ public final class FareSaverConfigScreen extends Screen {
     private static Integer parseNonNegativeInt(String value) {
         try {
             int parsed = Integer.parseInt(value.trim());
-            return parsed < 0 ? null : parsed;
+            return parsed < 0 || parsed > FareSaverSavePayload.MAX_DISCOUNT ? null : parsed;
         } catch (NumberFormatException ignored) {
             return null;
         }

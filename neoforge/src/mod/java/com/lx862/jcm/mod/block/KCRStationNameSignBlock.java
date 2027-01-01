@@ -52,6 +52,7 @@ public final class KCRStationNameSignBlock extends BaseEntityBlock implements En
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
+        if (context.getLevel().isEmptyBlock(context.getClickedPos().above())) return null;
         return defaultBlockState()
                 .setValue(FACING, context.getHorizontalDirection())
                 .setValue(EXIT_ON_LEFT, true);
@@ -79,15 +80,19 @@ public final class KCRStationNameSignBlock extends BaseEntityBlock implements En
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
-        }
+        if (!player.isHolding(org.mtr.registry.Items.BRUSH.get().asItem()) || !player.mayBuild()
+                || !level.mayInteract(player, pos)) return InteractionResult.PASS;
+        return IBlock.checkHoldingBrush(level, player, () -> {
+            level.setBlock(pos, state.cycle(EXIT_ON_LEFT), UPDATE_ALL);
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("hud.jsblock.kcr_name_sign.success"), true);
+        });
+    }
 
-        if (!player.isHolding(org.mtr.registry.Items.BRUSH.get().asItem())) {
-            return InteractionResult.PASS;
-        }
-
-        return IBlock.checkHoldingBrush(level, player, () -> level.setBlock(pos, state.cycle(EXIT_ON_LEFT), UPDATE_ALL));
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
+                                     net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        if (direction == Direction.UP && neighbor.isAir()) return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
     }
 
     @Override

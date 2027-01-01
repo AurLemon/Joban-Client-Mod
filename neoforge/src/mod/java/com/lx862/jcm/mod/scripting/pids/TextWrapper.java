@@ -139,10 +139,14 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
 
     public TextWrapper renderType(String name) {
         displayMode = switch (name) {
-            case "TEXT", "NORMAL" -> net.minecraft.client.gui.Font.DisplayMode.NORMAL;
-            case "TEXT_SEE_THROUGH", "SEE_THROUGH" -> net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH;
+            // Accept legacy layer names without disabling depth testing on world signs.
+            case "TEXT", "NORMAL", "TEXT_SEE_THROUGH", "SEE_THROUGH" -> net.minecraft.client.gui.Font.DisplayMode.NORMAL;
             case "POLYGON_OFFSET" -> net.minecraft.client.gui.Font.DisplayMode.POLYGON_OFFSET;
-            default -> throw new IllegalArgumentException("Unsupported font layer " + name);
+            default -> {
+                // Upstream accepted queued MTR layer names. Fonts are now drawn directly.
+                org.mtr.render.QueuedRenderLayer.valueOf(name);
+                yield net.minecraft.client.gui.Font.DisplayMode.NORMAL;
+            }
         };
         return this;
     }
@@ -151,8 +155,13 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
     TextWrapper self() { return this; }
 
     @Override
-    Command snapshot(float depth) {
+    public void validate() {
         if (textContent == null) throw new IllegalArgumentException("Missing text");
+    }
+
+    @Override
+    Command snapshot(float depth) {
+        validate();
         var layer = displayMode;
         var style = net.minecraft.network.chat.Style.EMPTY.withBold(styleBold).withItalic(styleItalic).withFont(fontId);
         var text = net.minecraft.network.chat.Component.literal(textContent).setStyle(style);
@@ -167,17 +176,31 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
             int size = font.width(text);
             float sx = Math.min(1, width / Math.max(1, size)), sy = Math.min(1, height / font.lineHeight);
             if (mode == 1) local.scale(sx, sy, 1);
-            if (mode == 2) local.scale(Math.min(sx, sy), Math.min(sx, sy), 1);
-            var display = text;
-            if (mode == 4 && size > width) {
-                double ticks = net.minecraft.client.Minecraft.getInstance().level.getGameTime();
-                double phase = progress >= 0 ? progress : (ticks / (duration > 0 ? duration : size * 2.0)) % 1;
-                String loop = text.getString() + "   ";
-                int start = (int) (Math.min(1, phase) * loop.length());
-                String slice = (loop + loop).substring(start);
-                display = net.minecraft.network.chat.Component.literal(font.plainSubstrByWidth(slice, (int) width)).setStyle(style);
+            if (mode == 2) {
+                float fit = Math.min(sx, sy);
+                local.translate(0, (height - font.lineHeight * fit) / 2, 0).scale(fit, fit, 1);
             }
-            var lines = mode == 3 ? font.split(display, Math.max(1, (int) width)) : java.util.List.of(display.getVisualOrderText());
+            if (mode == 4 && size > width) {
+                // The script API specifies seconds. Slide the complete label across the viewport once per cycle.
+                String content = text.getString();
+                double cycleTicks = duration > 0 ? duration * 20 : content.length() * 10.0;
+                double phase = progress >= 0 ? Math.min(1, progress)
+                        : net.minecraft.client.Minecraft.getInstance().level.getGameTime() % cycleTicks / cycleTicks;
+                float origin = width - (float) ((width + size) * phase);
+                var splitter = font.getSplitter();
+                if (origin < 0) {
+                    content = splitter.plainTailByWidth(content, (int) (size + origin), style);
+                    origin += size - font.width(net.minecraft.network.chat.Component.literal(content).setStyle(style));
+                }
+                String visible = splitter.plainHeadByWidth(content, (int) (width - origin), style);
+                if (!visible.isEmpty()) {
+                    var label = net.minecraft.network.chat.Component.literal(visible).setStyle(style);
+                    font.drawInBatch(label.getVisualOrderText(), origin, 0, tint, shadowed, local, buffers,
+                            layer, 0, natural ? light : LightTexture.FULL_BRIGHT);
+                }
+                return;
+            }
+            var lines = mode == 3 ? font.split(text, Math.max(1, (int) width)) : java.util.List.of(text.getVisualOrderText());
             float baseline = 0;
             for (var line : lines) {
                 float origin = -font.width(line) * (align + 1) / 2F;

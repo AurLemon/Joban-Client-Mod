@@ -26,7 +26,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class LightLanternBlock extends HorizontalDirectionalBlock {
     private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    public static final BooleanProperty LIT = BlockStateProperties.LIT;
+    public static final BooleanProperty LIT = BlockStateProperties.POWERED;
     private static final VoxelShape SHAPE = Shapes.box(0, 0, 0, 1, 0.5D, 1);
 
     public LightLanternBlock(BlockBehaviour.Properties properties) {
@@ -75,6 +75,7 @@ public final class LightLanternBlock extends HorizontalDirectionalBlock {
             return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.PASS;
         }
 
+        if (!player.mayBuild() || !level.mayInteract(player, pos)) return InteractionResult.PASS;
         level.setBlock(pos, state.cycle(LIT), Block.UPDATE_ALL);
         return InteractionResult.CONSUME;
     }

@@ -55,7 +55,9 @@ public final class MTREnquiryMachineBlock extends HorizontalDirectionalBlock imp
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (pos.getY() >= level.getMaxBuildHeight() - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
+        if (level.isOutsideBuildHeight(pos.above())
+                || (context.getPlayer() != null && !level.mayInteract(context.getPlayer(), pos.above()))
+                || !level.getBlockState(pos.above()).canBeReplaced(context)) {
             return null;
         }
         return defaultBlockState()
@@ -76,9 +78,9 @@ public final class MTREnquiryMachineBlock extends HorizontalDirectionalBlock imp
         if (player.isCreative() && !level.isClientSide()) {
             BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
             BlockState otherState = level.getBlockState(otherPos);
-            if (otherState.is(this)) {
+            if (matchesPartner(state, otherState)) {
                 level.setBlock(otherPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
-                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+                        Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
             }
         }
         return super.playerWillDestroy(level, pos, state, player);
@@ -114,11 +116,15 @@ public final class MTREnquiryMachineBlock extends HorizontalDirectionalBlock imp
         return Shapes.empty();
     }
 
+    private boolean matchesPartner(BlockState state, BlockState other) {
+        return other.is(this) && other.getValue(HALF) != state.getValue(HALF)
+                && other.getValue(FACING) == state.getValue(FACING);
+    }
+
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        return state.getValue(HALF) == DoubleBlockHalf.LOWER
-                ? level.getBlockState(pos.above()).canBeReplaced()
-                : level.getBlockState(pos.below()).is(this);
+        // Placement already checks the upper space. Once placed, the upper half is not replaceable.
+        return state.getValue(HALF) == DoubleBlockHalf.LOWER || matchesPartner(state, level.getBlockState(pos.below()));
     }
 
     @Override
@@ -129,14 +135,9 @@ public final class MTREnquiryMachineBlock extends HorizontalDirectionalBlock imp
             LevelAccessor level,
             BlockPos pos,
             BlockPos neighborPos) {
-        DoubleBlockHalf half = state.getValue(HALF);
-        if (direction.getAxis() == Direction.Axis.Y) {
-            if (half == DoubleBlockHalf.LOWER && direction == Direction.UP && !neighborState.is(this)) {
-                return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-            }
-            if (half == DoubleBlockHalf.UPPER && direction == Direction.DOWN && !neighborState.is(this)) {
-                return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-            }
+        Direction partner = state.getValue(HALF) == DoubleBlockHalf.LOWER ? Direction.UP : Direction.DOWN;
+        if (direction == partner && !matchesPartner(state, neighborState)) {
+            return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
     }

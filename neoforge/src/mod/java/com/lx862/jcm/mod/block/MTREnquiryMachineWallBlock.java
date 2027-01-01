@@ -47,7 +47,8 @@ public final class MTREnquiryMachineWallBlock extends HorizontalDirectionalBlock
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+        Direction face = context.getClickedFace();
+        return face.getAxis().isVertical() ? null : defaultBlockState().setValue(FACING, face.getOpposite());
     }
 
     @Override
@@ -72,9 +73,9 @@ public final class MTREnquiryMachineWallBlock extends HorizontalDirectionalBlock
 
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        Direction supportDirection = state.getValue(FACING).getOpposite();
+        Direction supportDirection = state.getValue(FACING);
         BlockPos supportPos = pos.relative(supportDirection);
-        return level.getBlockState(supportPos).isFaceSturdy(level, supportPos, state.getValue(FACING));
+        return level.getBlockState(supportPos).isFaceSturdy(level, supportPos, supportDirection.getOpposite());
     }
 
     @Override
@@ -85,7 +86,7 @@ public final class MTREnquiryMachineWallBlock extends HorizontalDirectionalBlock
             LevelAccessor level,
             BlockPos pos,
             BlockPos neighborPos) {
-        if (direction == state.getValue(FACING).getOpposite() && !canSurvive(state, level, pos)) {
+        if (direction == state.getValue(FACING) && !canSurvive(state, level, pos)) {
             return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);

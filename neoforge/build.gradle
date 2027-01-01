@@ -11,11 +11,12 @@ def neoForgeSourceSet = (rootProject.findProperty("neoforge_source_set") ?: "mod
 def compatibilityOnlySourceSet = neoForgeSourceSet == "compat"
 def visualSmokeWorld = rootProject.findProperty("jcm_visual_world")
 def localKaleidoConfigJar = rootProject.file(".cache/maven/folk/sisby/kaleido-config/${rootProject.properties.kaleido_version}/kaleido-config-${rootProject.properties.kaleido_version}.jar")
-def jsblockCommonMixins = compatibilityOnlySourceSet ? "" : '"compat.BlockStateParserMixin", "modded.mtr.BlockPIDSPoleMixin", "modded.mtr.LegacyVehicleResourceSchemaMixin", "modded.mtr.MTRMainAccessor", "modded.mtr.TicketSystemMixin", "modded.mtr.VehicleSchemaAccessor", "modded.tsc.MainAccessorMixin"'
+def jsblockCommonMixins = compatibilityOnlySourceSet ? "" : '"compat.BlockStateParserMixin", "compat.ChunkSerializerMixin", "compat.NbtUtilsMixin", "modded.mtr.BlockPIDSPoleMixin", "modded.mtr.LegacyVehicleResourceSchemaMixin", "modded.mtr.MTRMainAccessor", "modded.mtr.TicketSystemMixin", "modded.mtr.VehicleSchemaAccessor", "modded.tsc.MainAccessorMixin"'
 def jsblockClientMixins = compatibilityOnlySourceSet
         ? ""
         : '"modded.mtr.BlockEyecandyMixin", "modded.mtr.RenderRailsMixin", "modded.mtr.MapComponentMixin", "modded.mtr.BuiltVehicleModelHolderMixin", "modded.mtr.MainRendererMixin", "modded.mtr.ModelPropertiesPartMixin", "modded.mtr.RenderPSDAPGDoorMixin", "modded.mtr.RenderEyeCandyMixin", "modded.mtr.RenderVehiclesMixin", "modded.mtrpatch.CustomResourceToolsMixin", "modded.mtrpatch.VehicleModelMixin", "modded.mtrpatch.VehicleSelectorScreenMixin"'
 if (!compatibilityOnlySourceSet) {
+    jsblockClientMixins += ', "modded.mtr.LegacyObjectResourceSchemaMixin", "modded.mtr.LiftMixin"'
     jsblockCommonMixins += ', "modded.mtr.VehicleExtensionMixin"'
 }
 def rhinoSourceDir = rootProject.project(":rhino").file("src/main/java").path
@@ -100,6 +101,7 @@ dependencies {
 
 tasks.named("test").configure {
     useJUnitPlatform()
+    classpath += sourceSets.main.compileClasspath
 }
 
 tasks.register("generateMinimalMtrWorld", JavaExec) {

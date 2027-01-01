@@ -7,24 +7,21 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongAVLTreeSet;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongIterator;
 
-public final class PidsPlatformSelectScreen extends Screen {
-    private final BlockPos blockPos;
-    private final Screen returnScreen;
+public final class PidsPlatformSelectScreen extends PidsScrollableScreen {
+    private final PidsConfigScreen returnScreen;
     private final LongAVLTreeSet initialSelection;
     private final LongAVLTreeSet availablePlatforms;
     private final List<Long> optionPlatformIds = new ArrayList<>();
     private final List<Checkbox> checkboxes = new ArrayList<>();
 
-    public PidsPlatformSelectScreen(BlockPos blockPos, LongAVLTreeSet selectedPlatformIds, Screen returnScreen) {
+    public PidsPlatformSelectScreen(BlockPos blockPos, LongAVLTreeSet selectedPlatformIds, PidsConfigScreen returnScreen) {
         super(Component.literal("Select Platforms"));
-        this.blockPos = blockPos;
         this.returnScreen = returnScreen;
         this.initialSelection = new LongAVLTreeSet(selectedPlatformIds);
         this.availablePlatforms = PidsPlatformResolver.getSelectablePlatforms(blockPos, selectedPlatformIds);
@@ -33,7 +30,7 @@ public final class PidsPlatformSelectScreen extends Screen {
     @Override
     protected void init() {
         int centerX = width / 2;
-        int top = Math.max(24, height / 2 - 86 - availablePlatforms.size() * 12);
+        int top = startLayout(54 + availablePlatforms.size() * 24);
 
         checkboxes.clear();
         optionPlatformIds.clear();
@@ -43,7 +40,7 @@ public final class PidsPlatformSelectScreen extends Screen {
         while (iterator.hasNext()) {
             long platformId = iterator.nextLong();
             optionPlatformIds.add(platformId);
-            Checkbox checkbox = Checkbox.builder(Component.literal(PidsPlatformResolver.describePlatform(platformId)), font)
+            Checkbox checkbox = Checkbox.builder(Component.literal(font.plainSubstrByWidth(PidsPlatformResolver.describePlatform(platformId), 230)), font)
                     .pos(centerX - 130, top + 22 + index * 24)
                     .selected(initialSelection.contains(platformId))
                     .build();
@@ -65,11 +62,10 @@ public final class PidsPlatformSelectScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int centerX = width / 2;
-        int top = Math.max(24, height / 2 - 86 - availablePlatforms.size() * 12);
+        int top = contentTop();
         guiGraphics.drawCenteredString(font, title, centerX, top - 18, 0xFFFFFF);
         guiGraphics.drawString(font, Component.literal("Nearby platforms plus current selection"), centerX - 130, top - 2, 0xA0A0A0, false);
         if (optionPlatformIds.isEmpty()) {
@@ -90,18 +86,11 @@ public final class PidsPlatformSelectScreen extends Screen {
             }
         }
 
-        Minecraft.getInstance().setScreen(PidsConfigScreen.createRestored(
-                blockPos,
-                PidsConfigScreen.captureState(returnScreen),
-                selectedPlatforms.toLongArray(),
-                null));
+        returnScreen.setSelectedPlatforms(selectedPlatforms.toLongArray());
+        closeToReturnScreen();
     }
 
     private void closeToReturnScreen() {
-        Minecraft.getInstance().setScreen(PidsConfigScreen.createRestored(
-                blockPos,
-                PidsConfigScreen.captureState(returnScreen),
-                null,
-                null));
+        Minecraft.getInstance().setScreen(returnScreen);
     }
 }

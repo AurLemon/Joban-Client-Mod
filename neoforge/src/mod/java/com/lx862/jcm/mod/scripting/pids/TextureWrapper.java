@@ -1,6 +1,7 @@
 package com.lx862.jcm.mod.scripting.pids;
 
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.renderer.RenderType;
 import org.mtr.render.MoreRenderLayers;
@@ -79,13 +80,18 @@ public class TextureWrapper extends PIDSDrawCall<TextureWrapper> {
     TextureWrapper self() { return this; }
 
     @Override
-    Command snapshot(float depth) {
+    public void validate() {
         if (textureId == null) throw new IllegalArgumentException("Missing texture");
+    }
+
+    @Override
+    Command snapshot(float depth) {
+        validate();
         String layer = renderLayer;
         ResourceLocation texture = textureId;
         float left = (float) x, right = (float) (x + w), top = (float) y, bottom = (float) (y + h);
         float minU = u1, maxU = u2, minV = v1, maxV = v2;
-        int tint = color;
+        int tint = (color >>> 24) == 0 ? color | 0xFF000000 : color;
         boolean natural = naturalLight;
         return (font, matrix, buffers, light) -> {
             var vertices = buffers.getBuffer(switch (layer) {
@@ -100,10 +106,10 @@ public class TextureWrapper extends PIDSDrawCall<TextureWrapper> {
                 default -> throw new IllegalArgumentException("Unsupported PIDS layer " + layer);
             });
             int packed = natural ? light : LightTexture.FULL_BRIGHT;
-            vertices.addVertex(matrix, left, bottom, depth).setColor(tint).setUv(minU, maxV).setLight(packed).setNormal(0, 0, -1);
-            vertices.addVertex(matrix, right, bottom, depth).setColor(tint).setUv(maxU, maxV).setLight(packed).setNormal(0, 0, -1);
-            vertices.addVertex(matrix, right, top, depth).setColor(tint).setUv(maxU, minV).setLight(packed).setNormal(0, 0, -1);
-            vertices.addVertex(matrix, left, top, depth).setColor(tint).setUv(minU, minV).setLight(packed).setNormal(0, 0, -1);
+            vertices.addVertex(matrix, left, bottom, depth).setColor(tint).setUv(minU, maxV).setOverlay(OverlayTexture.NO_OVERLAY).setLight(packed).setNormal(0, 0, -1);
+            vertices.addVertex(matrix, right, bottom, depth).setColor(tint).setUv(maxU, maxV).setOverlay(OverlayTexture.NO_OVERLAY).setLight(packed).setNormal(0, 0, -1);
+            vertices.addVertex(matrix, right, top, depth).setColor(tint).setUv(maxU, minV).setOverlay(OverlayTexture.NO_OVERLAY).setLight(packed).setNormal(0, 0, -1);
+            vertices.addVertex(matrix, left, top, depth).setColor(tint).setUv(minU, minV).setOverlay(OverlayTexture.NO_OVERLAY).setLight(packed).setNormal(0, 0, -1);
         };
     }
 }

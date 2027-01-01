@@ -2,6 +2,7 @@ package com.lx862.mtrscripting.core.util.render;
 
 import com.lx862.mtrscripting.core.annotation.ApiInternal;
 import com.lx862.mtrscripting.core.annotation.ValueNullable;
+import com.lx862.mtrscripting.core.api.ScriptResultCall;
 import com.lx862.mtrscripting.core.util.Matrices;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -9,18 +10,25 @@ import org.mtr.render.StoredMatrixTransformations;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class ScriptRenderManager {
-    private final List<RenderDrawCall<?>> drawCalls;
+    private final List<RenderDrawCall<?>> drawCalls = new ArrayList<>();
+    private final Consumer<ScriptResultCall> widgetRenderer;
 
     @ApiInternal
     public ScriptRenderManager() {
-        this.drawCalls = new ArrayList<>();
+        widgetRenderer = null;
+    }
+
+    @ApiInternal
+    public ScriptRenderManager(Consumer<ScriptResultCall> widgetRenderer) {
+        this.widgetRenderer = widgetRenderer;
     }
 
     @ApiInternal
     protected ScriptRenderManager(List<RenderDrawCall<?>> drawCalls) {
-        this.drawCalls = new ArrayList<>();
+        this();
         this.drawCalls.addAll(drawCalls);
     }
 
@@ -38,6 +46,19 @@ public class ScriptRenderManager {
     public void draw(RenderDrawCall<?> drawCall) {
         drawCall.validate();
         this.drawCalls.add(drawCall);
+    }
+
+    // PIDS widgets used to extend RenderDrawCall. Keep direct manager.draw/queue calls
+    // working while capturing their frame on the owning display context.
+    public void draw(ScriptResultCall call) {
+        if (call instanceof RenderDrawCall<?> drawCall) draw(drawCall);
+        else if (widgetRenderer != null) widgetRenderer.accept(call);
+        else throw new IllegalArgumentException("Expected a world draw call");
+    }
+
+    @Deprecated
+    public void queue(ScriptResultCall call) {
+        draw(call);
     }
 
     @Deprecated

@@ -1,54 +1,39 @@
 package com.lx862.jcm.mod.client.render;
 
 import com.lx862.jcm.mod.block.entity.StationNameStandingBlockEntity;
-import com.lx862.jcm.mod.util.PidsPlatformResolver;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import com.lx862.jcm.mod.config.JCMClientConfig;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-public final class StationNameStandingBlockEntityRenderer implements BlockEntityRenderer<StationNameStandingBlockEntity> {
-    private final Font font;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import org.mtr.block.BlockStationNameTallStanding;
+import org.mtr.block.IBlock;
+import org.mtr.render.RenderStationNameTall;
+import org.mtr.render.StoredMatrixTransformations;
 
+public final class StationNameStandingBlockEntityRenderer extends RenderStationNameTall<StationNameStandingBlockEntity> {
     public StationNameStandingBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
-        this.font = context.getFont();
+        super(BlockStationNameTallStanding.WIDTH, BlockStationNameTallStanding.HEIGHT, BlockStationNameTallStanding.OFFSET_Y);
     }
 
     @Override
-    public void render(StationNameStandingBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-        if (com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.disableRendering.value()) return;
-        String stationName = resolveNearestStationName(blockEntity.getBlockPos());
-        if (stationName == null) {
-            stationName = "Untitled";
-        }
-
-        BlockState state = blockEntity.getBlockState();
-        float yRot = state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
-                ? state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).toYRot()
-                : 0.0F;
-
-        poseStack.pushPose();
-        poseStack.translate(0.5D, 1.4D, 0.5D);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-yRot));
-        poseStack.scale(0.02F, 0.02F, 0.02F);
-        for (int i = 0; i < 2; i++) {
-            poseStack.pushPose();
-            if (i == 1) {
-                poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-            }
-            poseStack.translate(0.0D, 0.0D, -12.0D);
-            float x = -font.width(stationName) / 2.0F;
-            font.drawInBatch(Component.literal(stationName).getVisualOrderText(), x, 0, 0xFFF5F5F5, false, poseStack.last().pose(), bufferSource, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
-            poseStack.popPose();
-        }
-        poseStack.popPose();
+    public AABB getRenderBoundingBox(StationNameStandingBlockEntity blockEntity) {
+        return new AABB(blockEntity.getBlockPos()).expandTowards(0, 2, 0);
     }
 
-    private static String resolveNearestStationName(net.minecraft.core.BlockPos blockPos) {
-        return PidsPlatformResolver.getNearestStationName(blockPos);
+    @Override
+    protected void drawStationName(Level level, BlockPos pos, BlockState state, Direction facing,
+                                   StoredMatrixTransformations transforms, String name, int color, int shade, int light) {
+        if (JCMClientConfig.INSTANCE.disableRendering.value() || state.getValue(IBlock.THIRD) != IBlock.EnumThird.LOWER) return;
+        // Compat 1 saves only a lower entity. MTR draws the sign from its middle section.
+        BlockPos middlePos = pos.above();
+        BlockState middle = level.getBlockState(middlePos);
+        if (!middle.is(state.getBlock()) || middle.getValue(IBlock.THIRD) != IBlock.EnumThird.MIDDLE
+                || middle.getValue(BlockStateProperties.HORIZONTAL_FACING) != facing) return;
+        transforms.add(poses -> poses.translate(0, -1, 0));
+        super.drawStationName(level, middlePos, middle, facing, transforms, name, color, shade, light);
     }
 }

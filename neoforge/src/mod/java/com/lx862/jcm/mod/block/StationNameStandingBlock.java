@@ -1,150 +1,93 @@
 package com.lx862.jcm.mod.block;
 
-import net.minecraft.world.level.block.Block;
 import com.lx862.jcm.mod.block.entity.StationNameStandingBlockEntity;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import org.mtr.block.IBlock;
-import net.minecraft.util.StringRepresentable;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.BaseEntityBlock;
-import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.BlockHitResult;
+import org.mtr.block.BlockStationNameTallStanding;
+import org.mtr.block.IBlock;
 
-public final class StationNameStandingBlock extends BaseEntityBlock implements EntityBlock {
-    private static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    private static final EnumProperty<ThirdPart> THIRD = EnumProperty.create("third", ThirdPart.class);
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
 
+public final class StationNameStandingBlock extends BlockStationNameTallStanding {
     public StationNameStandingBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any()
-                .setValue(FACING, Direction.NORTH)
-                .setValue(THIRD, ThirdPart.LOWER));
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec(StationNameStandingBlock::new);
-    }
-
-    @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
-        builder.add(FACING, THIRD);
+    public Item asItem() {
+        return org.mtr.registry.Blocks.STATION_NAME_TALL_STANDING.get().asItem();
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (!level.getBlockState(pos.above()).canBeReplaced(context) || !level.getBlockState(pos.above(2)).canBeReplaced(context)) {
-            return null;
-        }
-        return defaultBlockState()
-                .setValue(FACING, context.getHorizontalDirection())
-                .setValue(THIRD, ThirdPart.LOWER);
+        if (level.isOutsideBuildHeight(pos.above(2))) return null;
+        Player player = context.getPlayer();
+        if (player != null && (!level.mayInteract(player, pos.above()) || !level.mayInteract(player, pos.above(2)))) return null;
+        return super.getStateForPlacement(context);
+    }
+
+    private boolean matches(BlockState state, BlockState other, int index) {
+        return other.is(this) && other.getValue(THIRD).ordinal() == index
+                && other.getValue(HORIZONTAL_FACING) == state.getValue(HORIZONTAL_FACING);
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
-        if (level.isClientSide()) {
-            return;
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!player.mayBuild()) return InteractionResult.PASS;
+        BlockPos base = pos.below(state.getValue(THIRD).ordinal());
+        for (int i = 0; i < 3; i++) {
+            BlockPos part = base.above(i);
+            if (!matches(state, level.getBlockState(part), i) || !level.mayInteract(player, part)) return InteractionResult.PASS;
         }
-        BlockState sameFacing = state.setValue(FACING, state.getValue(FACING));
-        level.setBlock(pos.above(), sameFacing.setValue(THIRD, ThirdPart.MIDDLE), UPDATE_ALL);
-        level.setBlock(pos.above(2), sameFacing.setValue(THIRD, ThirdPart.UPPER), UPDATE_ALL);
+        return super.useWithoutItem(state, level, pos, player, hit);
     }
 
     @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
-        // In survival, neighbor updates remove the other parts and the loot table selects the owner.
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // MTR removes the inferred lower block without checking a damaged structure.
         if (player.isCreative() && !level.isClientSide()) {
-            BlockPos basePos = switch (state.getValue(THIRD)) {
-                case LOWER -> pos;
-                case MIDDLE -> pos.below();
-                case UPPER -> pos.below(2);
-            };
-            for (int i = 0; i < 3; i++) {
-                BlockPos targetPos = basePos.above(i);
-                if (!targetPos.equals(pos) && level.getBlockState(targetPos).is(this)) {
-                    level.setBlock(targetPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
-                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
-                }
-            }
+            BlockPos base = pos.below(state.getValue(THIRD).ordinal());
+            if (!matches(state, level.getBlockState(base), 0)) return state;
         }
         return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        ThirdPart part = state.getValue(THIRD);
-        boolean missingSupport =
-                (part == ThirdPart.LOWER && direction == Direction.UP && !neighborState.is(this))
-                        || (part == ThirdPart.MIDDLE && ((direction == Direction.UP || direction == Direction.DOWN) && !neighborState.is(this)))
-                        || (part == ThirdPart.UPPER && direction == Direction.DOWN && !neighborState.is(this));
-        if (missingSupport) {
-            return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        int index = state.getValue(THIRD).ordinal() + direction.getStepY();
+        if (direction.getAxis() == Direction.Axis.Y && index >= 0 && index < 3 && !matches(state, neighbor, index)) {
+            return Blocks.AIR.defaultBlockState();
         }
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+        return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
     }
 
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        return state.setValue(HORIZONTAL_FACING, rotation.rotate(state.getValue(HORIZONTAL_FACING)));
     }
 
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
-    }
-
-    @Override
-    protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
-    }
-
-    @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        Direction facing = state.getValue(FACING);
-        return switch (state.getValue(THIRD)) {
-            case LOWER -> Shapes.or(
-                    IBlock.getVoxelShapeByDirection(1, 0, 0, 2, 16, 1, facing),
-                    IBlock.getVoxelShapeByDirection(14, 0, 0, 15, 16, 1, facing));
-            case MIDDLE -> IBlock.getVoxelShapeByDirection(1, 0, 0, 15, 16, 1, facing);
-            case UPPER -> IBlock.getVoxelShapeByDirection(1, 0, 0, 15, 6, 1, facing);
-        };
+        return state.rotate(mirror.getRotation(state.getValue(HORIZONTAL_FACING)));
     }
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return state.getValue(THIRD) == ThirdPart.LOWER ? new StationNameStandingBlockEntity(pos, state) : null;
-    }
-
-    public enum ThirdPart implements StringRepresentable {
-        LOWER,
-        MIDDLE,
-        UPPER;
-
-        @Override
-        public String getSerializedName() {
-            return name().toLowerCase();
-        }
+        return state.getValue(THIRD) == IBlock.EnumThird.LOWER ? new StationNameStandingBlockEntity(pos, state) : null;
     }
 }

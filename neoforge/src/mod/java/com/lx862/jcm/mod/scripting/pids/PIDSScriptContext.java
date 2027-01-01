@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PIDSScriptContext extends MTRScriptContext {
-    private final ScriptRenderManager renderer = new ScriptRenderManager();
+    private final ScriptRenderManager renderer = new ScriptRenderManager(this::draw);
     public ScriptRenderManager getRenderManager() { return renderer; }
     public ScriptRenderManager renderManager() { return renderer; }
 
@@ -21,6 +21,7 @@ public final class PIDSScriptContext extends MTRScriptContext {
     record Frame(List<PIDSDrawCall.Command> commands, ScriptRenderManager renderer) {}
     private volatile Frame frame = new Frame(List.of(), new ScriptRenderManager());
     private boolean auto = true;
+    private int nextOrder;
     private double step = 0.0002;
 
     PIDSScriptContext(String name) { super(name); }
@@ -40,8 +41,9 @@ public final class PIDSScriptContext extends MTRScriptContext {
             if (object == null) return;
         }
         if (!(object instanceof PIDSDrawCall<?> call)) throw new IllegalArgumentException("Expected a PIDS draw call");
-        int order = call.zOrderOverride < 0 ? pending.size() : call.zOrderOverride;
+        int order = call.zOrderOverride < 0 ? nextOrder : call.zOrderOverride;
         pending.add(call.capture(auto ? (float) (-order * step * 96) : 0));
+        if (auto) nextOrder++;
     }
 
     Frame frame() { return frame; }
@@ -56,6 +58,7 @@ public final class PIDSScriptContext extends MTRScriptContext {
     public void resetForNextRun() {
         renderer.reset();
         pending.clear();
+        nextOrder = 0;
         sounds.reset();
     }
 }

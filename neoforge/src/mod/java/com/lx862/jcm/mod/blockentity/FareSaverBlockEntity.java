@@ -35,7 +35,7 @@ public final class FareSaverBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        prefix = tag.contains("prefix") ? tag.getString("prefix") : "$";
+        prefix = tag.contains("prefix") ? tag.getString("prefix") : tag.contains("currency") ? tag.getString("currency") : "$";
         discount = tag.contains("discount") ? tag.getInt("discount") : 2;
     }
 

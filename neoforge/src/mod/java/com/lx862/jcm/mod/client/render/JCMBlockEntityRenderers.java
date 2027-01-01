@@ -31,8 +31,8 @@ public final class JCMBlockEntityRenderers {
         event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS.get(), context -> new PidsBlockEntityRenderer<>(context, 136, 76));
         event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS_SIL_1.get(), context -> new PidsBlockEntityRenderer<>(context, 136, 76));
         event.registerBlockEntityRenderer(JCMBlockEntities.RV_PIDS_SIL_2.get(), context -> new PidsBlockEntityRenderer<>(context, 136, 76));
-        event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_INVERTED_RED_ABOVE.get(), context -> new SignalLightInvertedBlockEntityRenderer(context, 0xFF0000FF, true));
-        event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_INVERTED_RED_BELOW.get(), context -> new SignalLightInvertedBlockEntityRenderer(context, 0xFF00FF00, false));
+        event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_INVERTED_RED_ABOVE.get(), context -> new SignalLightInvertedBlockEntityRenderer(0xFF0000FF, true));
+        event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_INVERTED_RED_BELOW.get(), context -> new SignalLightInvertedBlockEntityRenderer(0xFF00FF00, false));
         event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_RED_BELOW.get(), StaticSignalLightBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_RED_TOP.get(), StaticSignalLightBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(JCMBlockEntities.SIGNAL_LIGHT_BLUE.get(), StaticSignalLightBlockEntityRenderer::new);

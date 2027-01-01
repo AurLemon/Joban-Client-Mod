@@ -1,7 +1,6 @@
 package com.lx862.jcm.mod.client.render;
 
 import com.lx862.jcm.mod.blockentity.ButterflyLightBlockEntity;
-import com.lx862.jcm.mod.util.PidsPlatformResolver;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LightTexture;
@@ -13,9 +12,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
-import org.mtr.core.operation.ArrivalResponse;
-import org.mtr.data.ArrivalsCacheClient;
-import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
 
 public final class ButterflyLightBlockEntityRenderer implements BlockEntityRenderer<ButterflyLightBlockEntity> {
     private static final ResourceLocation TEXTURE = ResourceLocation.parse("jsblock:textures/block/butterfly_light_dotmatrix.png");
@@ -26,28 +22,9 @@ public final class ButterflyLightBlockEntityRenderer implements BlockEntityRende
     @Override
     public void render(ButterflyLightBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         if (com.lx862.jcm.mod.config.JCMClientConfig.INSTANCE.disableRendering.value()) return;
-        LongArrayList platformIds = new LongArrayList();
-        PidsPlatformResolver.findNearbyPlatforms(blockEntity.getBlockPos()).forEach((long value) -> platformIds.add(value));
-        if (platformIds.isEmpty()) {
-            return;
-        }
-
-        ArrivalResponse arrival = ArrivalsCacheClient.INSTANCE.requestArrivals(platformIds).stream().findFirst().orElse(null);
-        if (arrival == null) {
-            return;
-        }
-
-        long millisOffset = ArrivalsCacheClient.INSTANCE.getMillisOffset();
-        long nowMillis = System.currentTimeMillis();
-        if (!ArrivalTimeSupport.hasReached(arrival.getArrival(), millisOffset, nowMillis)) {
-            return;
-        }
-
-        long secondsLeft = ArrivalTimeSupport.secondsUntil(
-                arrival.getDeparture(),
-                millisOffset,
-                nowMillis);
-        if (secondsLeft > blockEntity.getStartBlinkingSeconds()) {
+        long remainingSeconds = ArrivalTimeSupport.dwellSecondsAt(blockEntity.getBlockPos());
+        if (remainingSeconds < 0) return;
+        if (remainingSeconds > blockEntity.getStartBlinkingSeconds()) {
             return;
         }
         if (blockEntity.getLevel() != null && blockEntity.getLevel().getGameTime() % 40L <= 20L) {

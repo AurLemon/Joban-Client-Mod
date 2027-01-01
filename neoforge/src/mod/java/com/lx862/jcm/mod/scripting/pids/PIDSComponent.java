@@ -2,6 +2,7 @@ package com.lx862.jcm.mod.scripting.pids;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.lx862.jcm.mod.client.render.PidsDestinationOptions;
 import com.lx862.mtrscripting.mod.impl.mtr.pids.ArrivalWrapper;
 import com.lx862.mtrscripting.mod.impl.mtr.util.TextUtil;
 import java.time.Instant;
@@ -75,11 +76,11 @@ public final class PIDSComponent {
         String text = switch (type) {
             case "arrival_destination" -> destination(arrival);
             case "arrival_eta" -> eta(arrival);
-            case "arrival_car" -> arrival == null ? "" : arrival.carCount() + TextUtil.cycleString(
-                    arrival.carCount() == 1 ? "卡|-car" : "卡|-cars");
+            case "arrival_car" -> arrival == null ? "" : arrival.carCount() + "卡|" + arrival.carCount()
+                    + (arrival.carCount() > 1 ? "-cars" : "-car");
             case "custom_text" -> string("text", "");
             case "platform_text" -> arrival == null ? "" : arrival.platformName();
-            case "station_name" -> panel.station() == null ? "" : panel.station().getName();
+            case "station_name" -> org.mtr.data.IGui.textOrUntitled(panel.station() == null ? "" : panel.station().getName());
             case "clock" -> formatClock(panel.dayTime, flag("use24h", true), flag("showHour", true),
                     flag("showMin", true), flag("showAMPM", false));
             case "weather_text" -> switch (panel.weather) {
@@ -92,7 +93,17 @@ public final class PIDSComponent {
         if (text == null || text.isEmpty()) return null;
         double scale = number("scale", 1);
         if (!Double.isFinite(scale) || scale <= 0) return null;
-        var label = TextWrapper.create().text(translate(text)).scale(scale).size(width / scale, height / scale).color(color("color", 0));
+        if (!type.equals("arrival_eta")) text = translate(text);
+        if (text.isEmpty()) return null;
+        if (type.equals("arrival_destination") && arrival != null) {
+            String key = switch (arrival.circularState()) {
+                case CLOCKWISE -> "gui.mtr.clockwise_via";
+                case ANTICLOCKWISE -> "gui.mtr.anticlockwise_via";
+                default -> null;
+            };
+            if (key != null) text = Component.translatable(TextUtil.isCjk(text) ? key + "_cjk" : key, text).getString();
+        }
+        var label = TextWrapper.create().text(text).scale(scale).size(width / scale, height / scale).color(color("color", 0));
         String font = string("font", "");
         if (font.isBlank()) label.fontMC();
         else label.font(font);
@@ -121,8 +132,10 @@ public final class PIDSComponent {
 
     private String destination(ArrivalWrapper arrival) {
         String override = string("customMessageOverride", "");
-        if (!override.isEmpty() || arrival == null) return override;
-        return (translate(arrival.routeNumber()) + " " + translate(arrival.destination())).trim();
+        if (arrival == null) return override;
+        String destinations = String.join("|", PidsDestinationOptions.getStandardDestinationOptions(
+                arrival.routeNumber(), arrival.destination(), true, false));
+        return override.isEmpty() ? destinations : destinations + "|" + override;
     }
 
     private String eta(ArrivalWrapper arrival) {
@@ -133,7 +146,12 @@ public final class PIDSComponent {
         if (flag("useAbsTime", false)) return DateTimeFormatter.ofPattern("HH:mm")
                 .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(time));
         String key = seconds >= 60 ? "gui.mtr.arrival_min" : "gui.mtr.arrival_sec";
-        return Component.translatable(TextUtil.cycleString(key + "_cjk|" + key), seconds >= 60 ? seconds / 60 : seconds).getString();
+        String translation = switch (string("textTranslationMode", "CYCLE")) {
+            case "CJK" -> key + "_cjk";
+            case "NON_CJK" -> key;
+            default -> TextUtil.cycleString(key + "_cjk|" + key);
+        };
+        return Component.translatable(translation, seconds >= 60 ? seconds / 60 : seconds).getString();
     }
 
     public static String formatClock(long time, boolean fullDay, boolean hour, boolean minute, boolean amPm) {

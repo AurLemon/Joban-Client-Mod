@@ -1,40 +1,29 @@
 package com.lx862.jcm.mod.block.entity;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import org.mtr.block.BlockSignalBase;
 
-public final class SignalLightInvertedBlockEntity extends BlockEntity {
-    private boolean powered;
-
+public final class SignalLightInvertedBlockEntity extends BlockSignalBase.BlockEntityBase {
     public SignalLightInvertedBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
-        super(type, pos, blockState);
+        super(type, false, pos, blockState);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        powered = tag.getBoolean("powered");
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putBoolean("powered", powered);
-    }
-
-    public boolean isPowered() {
-        if (level != null) {
-            return powered || level.hasNeighborSignal(worldPosition);
+    protected void readNbt(CompoundTag tag) {
+        // Compat 1 only sampled neighbor power. Keep redstone input enabled for its existing lamps.
+        if (tag.contains("powered") && !tag.contains("accept_redstone")) {
+            tag = tag.copy();
+            tag.putBoolean("accept_redstone", true);
         }
-        return powered;
+        super.readNbt(tag);
     }
 
-    public void setPowered(boolean powered) {
-        this.powered = powered;
-        setChanged();
+    @Override
+    protected void writeNbt(CompoundTag tag) {
+        super.writeNbt(tag);
+        tag.putBoolean("powered", level != null && getAcceptRedstone() && level.hasNeighborSignal(worldPosition));
     }
 }

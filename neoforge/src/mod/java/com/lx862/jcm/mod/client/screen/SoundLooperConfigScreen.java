@@ -12,6 +12,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public final class SoundLooperConfigScreen extends Screen {
     private final BlockPos blockPos;
@@ -64,37 +65,37 @@ public final class SoundLooperConfigScreen extends Screen {
     protected void init() {
         int centerX = width / 2;
         int left = centerX - 100;
-        int top = height / 2 - 92;
+        int top = height / 2 - 96;
 
         soundIdBox = addEditBox(left, top, 200, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_id"), initialSoundId);
-        repeatTickBox = addEditBox(left, top + 34, 96, Component.translatable("gui.jsblock.sound_looper.listview.title.repeat_tick"), String.valueOf(initialRepeatTick));
-        volumeBox = addEditBox(left + 104, top + 34, 96, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_volume"), String.valueOf(Math.round(initialVolume * 100)));
+        repeatTickBox = addEditBox(left, top + 32, 96, Component.translatable("gui.jsblock.sound_looper.listview.title.repeat_tick"), String.valueOf(initialRepeatTick));
+        volumeBox = addEditBox(left + 104, top + 32, 96, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_volume"), String.valueOf(Math.round(initialVolume * 100)));
 
         categoryButton = addRenderableWidget(Button.builder(getSoundCategoryLabel(), button -> cycleSoundCategory())
-                .pos(left, top + 68)
+                .pos(left, top + 64)
                 .size(200, 20)
                 .build());
 
         needRedstoneCheckbox = addRenderableWidget(Checkbox.builder(Component.translatable("gui.jsblock.sound_looper.listview.title.need_redstone"), font)
-                .pos(left, top + 98)
+                .pos(left, top + 86)
                 .selected(initialNeedRedstone)
                 .build());
 
         limitRangeCheckbox = addRenderableWidget(Checkbox.builder(Component.translatable("gui.jsblock.sound_looper.listview.title.limit_range"), font)
-                .pos(left, top + 122)
+                .pos(left, top + 106)
                 .selected(initialLimitRange)
                 .build());
 
-        corner1Box = addEditBox(left, top + 150, 200, Component.translatable("gui.jsblock.sound_looper.listview.title.pos1"), formatBlockPos(initialCorner1));
-        corner2Box = addEditBox(left, top + 184, 200, Component.translatable("gui.jsblock.sound_looper.listview.title.pos2"), formatBlockPos(initialCorner2));
+        corner1Box = addEditBox(left, top + 138, 200, Component.translatable("gui.jsblock.sound_looper.listview.title.pos1"), formatBlockPos(initialCorner1));
+        corner2Box = addEditBox(left, top + 170, 200, Component.translatable("gui.jsblock.sound_looper.listview.title.pos2"), formatBlockPos(initialCorner2));
 
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
-                .pos(left, top + 218)
+                .pos(left, top + 192)
                 .size(96, 20)
                 .build());
 
         saveButton = addRenderableWidget(Button.builder(Component.translatable("gui.jsblock.block_config.save"), button -> save())
-                .pos(left + 104, top + 218)
+                .pos(left + 104, top + 192)
                 .size(96, 20)
                 .build());
 
@@ -105,7 +106,6 @@ public final class SoundLooperConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         if (limitRangeCheckbox.selected() != lastLimitRangeSelected) {
             lastLimitRangeSelected = limitRangeCheckbox.selected();
             updateRangeInputs();
@@ -114,18 +114,20 @@ public final class SoundLooperConfigScreen extends Screen {
 
         int centerX = width / 2;
         int left = centerX - 100;
-        int top = height / 2 - 92;
-        guiGraphics.drawCenteredString(font, title, centerX, top - 20, 0xFFFFFF);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_id"), left, top - 12, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.repeat_tick"), left, top + 22, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_volume"), left + 104, top + 22, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_category"), left, top + 56, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.pos1"), left, top + 138, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.pos2"), left, top + 172, 0xA0A0A0, false);
+        int top = height / 2 - 96;
+        guiGraphics.drawCenteredString(font, title, centerX, top - 22, 0xFFFFFF);
+        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_id"), left, top - 11, 0xA0A0A0, false);
+        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.repeat_tick"), left, top + 21, 0xA0A0A0, false);
+        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_volume"), left + 104, top + 21, 0xA0A0A0, false);
+        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_category"), left, top + 53, 0xA0A0A0, false);
+        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.pos1"), left, top + 127, 0xA0A0A0, false);
+        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.pos2"), left, top + 159, 0xA0A0A0, false);
     }
 
     private EditBox addEditBox(int x, int y, int width, Component message, String value) {
         EditBox editBox = new EditBox(font, x, y, width, 20, message);
+        // Vanilla defaults to 32 characters. Preserve longer IDs loaded from existing worlds.
+        editBox.setMaxLength(Math.max(100, value.length()));
         editBox.setValue(value);
         editBox.setResponder(ignored -> updateSaveButtonState());
         addRenderableWidget(editBox);
@@ -151,7 +153,8 @@ public final class SoundLooperConfigScreen extends Screen {
     }
 
     private void updateSaveButtonState() {
-        boolean valid = !soundIdBox.getValue().trim().isEmpty()
+        String soundId = soundIdBox.getValue().trim();
+        boolean valid = !soundId.isEmpty() && ResourceLocation.tryParse(soundId) != null
                 && parsePositiveInt(repeatTickBox.getValue()) != null
                 && parsePositiveFloat(volumeBox.getValue()) != null;
 
@@ -210,7 +213,7 @@ public final class SoundLooperConfigScreen extends Screen {
     private static Float parsePositiveFloat(String value) {
         try {
             float parsed = Float.parseFloat(value.trim());
-            return parsed <= 0 ? null : parsed;
+            return Float.isFinite(parsed) && parsed > 0 && parsed <= 1600 ? parsed : null;
         } catch (NumberFormatException ignored) {
             return null;
         }

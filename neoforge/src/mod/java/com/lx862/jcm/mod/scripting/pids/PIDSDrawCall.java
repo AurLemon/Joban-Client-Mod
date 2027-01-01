@@ -1,10 +1,11 @@
 package com.lx862.jcm.mod.scripting.pids;
 
+import com.lx862.mtrscripting.core.api.ScriptResultCall;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import org.joml.Matrix4f;
 
-public abstract class PIDSDrawCall<T extends PIDSDrawCall<T>> {
+public abstract class PIDSDrawCall<T extends PIDSDrawCall<T>> implements ScriptResultCall {
     public double x, y, w, h;
     public int zOrderOverride = -1;
 
@@ -16,7 +17,11 @@ public abstract class PIDSDrawCall<T extends PIDSDrawCall<T>> {
     abstract T self();
     public T pos(double x, double y) { this.x = x; this.y = y; return self(); }
     public T size(double w, double h) { this.w = w; this.h = h; return self(); }
-    public T zOrder(int order) { zOrderOverride = order; return self(); }
+    public T zOrder(int order) {
+        if (order < 0) throw new IllegalArgumentException("Z-Order must be 0 or above.");
+        zOrderOverride = order;
+        return self();
+    }
     public void draw(PIDSScriptContext context) { context.draw(this); }
 
     private org.mtr.render.StoredMatrixTransformations transform;

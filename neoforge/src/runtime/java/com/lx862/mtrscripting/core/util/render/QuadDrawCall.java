@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.Direction;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.level.Level;
@@ -160,6 +161,7 @@ public class QuadDrawCall extends RenderDrawCall<QuadDrawCall> {
         vertexConsumer.addVertex(pose, x, y, z)
                 .setColor(red, green, blue, alpha)
                 .setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light)
                 .setNormal(pose, normalDirection.getStepX(), normalDirection.getStepY(), normalDirection.getStepZ());
     }

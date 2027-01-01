@@ -9,6 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 public record FareSaverSavePayload(BlockPos blockPos, String prefix, int discount) implements CustomPacketPayload {
+    public static final int MAX_DISCOUNT = 1_000_000;
     public static final Type<FareSaverSavePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "save_faresaver"));
     public static final StreamCodec<RegistryFriendlyByteBuf, FareSaverSavePayload> STREAM_CODEC =

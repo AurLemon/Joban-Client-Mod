@@ -57,8 +57,8 @@ public final class SoundLooperBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         repeatTick = tag.getInt("repeat_tick");
         soundId = tag.getString("sound_id");
-        soundCategory = tag.getInt("sound_category");
-        volume = tag.getFloat("volume");
+        soundCategory = Math.floorMod(tag.getInt("sound_category"), SOURCE_LIST.length);
+        volume = normalizeVolume(tag.getFloat("volume"));
         needRedstone = tag.getBoolean("need_redstone");
         limitRange = tag.getBoolean("limit_range");
         corner1 = BlockPos.of(tag.getLong("pos_1"));
@@ -87,10 +87,9 @@ public final class SoundLooperBlockEntity extends BlockEntity {
             return;
         }
 
-        SoundEvent soundEvent = BuiltInRegistries.SOUND_EVENT.getOptional(soundLocation).orElse(null);
-        if (soundEvent == null) {
-            return;
-        }
+        // Resource-pack sounds need not have an entry in the server registry.
+        SoundEvent soundEvent = BuiltInRegistries.SOUND_EVENT.getOptional(soundLocation)
+                .orElseGet(() -> SoundEvent.createVariableRangeEvent(soundLocation));
 
         SoundSource soundSource = SOURCE_LIST[Math.floorMod(blockEntity.soundCategory, SOURCE_LIST.length)];
 

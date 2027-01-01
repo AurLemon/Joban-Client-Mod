@@ -39,12 +39,15 @@ public final class PIDSScripts {
             for (String file : preset.scriptFiles()) {
                 ResourceLocation id = ResourceLocation.parse(file);
                 try (var stream = Minecraft.getInstance().getResourceManager().open(id)) {
-                    contents.add(new ScriptContent(id, new String(stream.readAllBytes(), StandardCharsets.UTF_8)));
+                    String source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                    if (!source.isBlank()) contents.add(new ScriptContent(id, source));
+                } catch (IOException error) {
+                    org.slf4j.LoggerFactory.getLogger(PIDSScripts.class).warn("Cannot read {} for PIDS preset {}", id, preset.id(), error);
                 }
             }
             if (contents.isEmpty()) return Optional.empty();
             return Optional.ofNullable(manager.parseScript(preset.id() + " (pids)", "pids", contents));
-        } catch (IOException | RuntimeException error) {
+        } catch (RuntimeException error) {
             org.slf4j.LoggerFactory.getLogger(PIDSScripts.class).warn("Cannot load PIDS preset {}", preset.id(), error);
             return Optional.empty();
         }

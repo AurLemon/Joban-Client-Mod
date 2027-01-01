@@ -1,12 +1,15 @@
 package com.lx862.mtrscripting.mod;
 
+import com.google.gson.JsonParser;
 import com.lx862.mtrscripting.core.api.MTRScriptingAPI;
 import net.minecraft.resources.ResourceLocation;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.lang.reflect.Field;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 
 public class MTRScriptingMod {
     public static final Logger LOGGER = LogManager.getLogger("MTR Scripting via JCM");
@@ -17,19 +20,20 @@ public class MTRScriptingMod {
     }
 
     public static void init() {
-        MTRScriptingAPI.registerAddonVersion(MOD_ID, resolveJcmVersion());
+        String version = resolveJcmVersion();
+        MTRScriptingAPI.registerAddonVersion(MOD_ID, version);
+        MTRScriptingAPI.registerAddonVersion("jcm", version);
         invokeMtrContentScriptingRegister();
     }
 
     private static String resolveJcmVersion() {
-        try {
-            Class<?> jcmClass = Class.forName("com.lx862.jcm.mod.JCM");
-            Field buildMetadataField = jcmClass.getField("buildMetadata");
-            Object buildMetadata = buildMetadataField.get(null);
-            Field versionField = buildMetadata.getClass().getField("version");
-            Object version = versionField.get(buildMetadata);
-            return version instanceof String str ? str : "unknown";
-        } catch (ReflectiveOperationException ignored) {
+        // Scripts expect the base mod version, without the Minecraft suffix.
+        try (var stream = MTRScriptingMod.class.getResourceAsStream("/build_metadata.json")) {
+            if (stream == null) return "unknown";
+            var metadata = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            return metadata.has("version") ? metadata.get("version").getAsString() : "unknown";
+        } catch (IOException | RuntimeException error) {
+            LOGGER.warn("Cannot read JCM build metadata", error);
             return "unknown";
         }
     }

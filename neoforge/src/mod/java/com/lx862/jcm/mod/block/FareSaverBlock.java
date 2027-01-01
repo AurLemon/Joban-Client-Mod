@@ -22,7 +22,6 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
@@ -68,7 +67,10 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
         Level level = context.getLevel();
-        if (level.isOutsideBuildHeight(pos.above(2)) || !level.getBlockState(pos.above()).canBeReplaced(context) || !level.getBlockState(pos.above(2)).canBeReplaced(context)) {
+        Player player = context.getPlayer();
+        if (level.isOutsideBuildHeight(pos.above(2))
+                || (player != null && (!level.mayInteract(player, pos.above()) || !level.mayInteract(player, pos.above(2))))
+                || !level.getBlockState(pos.above()).canBeReplaced(context) || !level.getBlockState(pos.above(2)).canBeReplaced(context)) {
             return null;
         }
         return defaultBlockState()
@@ -117,13 +119,18 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
         if (!owner.is(this) || owner.getValue(THIRD) != ThirdPart.LOWER || owner.getValue(FACING) != state.getValue(FACING)) {
             return InteractionResult.PASS;
         }
+        if (state.getValue(THIRD) == ThirdPart.UPPER) {
+            BlockState middle = level.getBlockState(base.above());
+            if (!middle.is(this) || middle.getValue(THIRD) != ThirdPart.MIDDLE
+                    || middle.getValue(FACING) != state.getValue(FACING)) return InteractionResult.PASS;
+        }
         BlockEntity blockEntity = level.getBlockEntity(base);
         if (!(blockEntity instanceof FareSaverBlockEntity fareSaverBlockEntity)) {
             return InteractionResult.PASS;
         }
 
         return IBlock.checkHoldingBrush(level, player, () -> {
-            if (player instanceof ServerPlayer serverPlayer) {
+            if (player instanceof ServerPlayer serverPlayer && player.mayBuild() && level.mayInteract(player, base)) {
                 PacketDistributor.sendToPlayer(
                         serverPlayer,
                         new OpenFareSaverScreenPayload(base, fareSaverBlockEntity.getPrefix(), fareSaverBlockEntity.getDiscount()));
@@ -149,6 +156,10 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
         return state.getValue(THIRD) == ThirdPart.LOWER ? new FareSaverBlockEntity(pos, state) : null;
     }
 
+    public static boolean isLower(BlockState state) {
+        return state.hasProperty(THIRD) && state.getValue(THIRD) == ThirdPart.LOWER;
+    }
+
     public static Integer consumeDiscount(UUID playerUuid) {
         return DISCOUNT_LIST.remove(playerUuid);
     }
@@ -156,11 +167,10 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         ThirdPart part = state.getValue(THIRD);
-        boolean missingSupport =
-                (part == ThirdPart.LOWER && direction == Direction.UP && !neighborState.is(this))
-                        || (part == ThirdPart.MIDDLE && ((direction == Direction.UP || direction == Direction.DOWN) && !neighborState.is(this)))
-                        || (part == ThirdPart.UPPER && direction == Direction.DOWN && !neighborState.is(this));
-        if (missingSupport) {
+        boolean needsNeighbor = (direction == Direction.UP && part != ThirdPart.UPPER)
+                || (direction == Direction.DOWN && part != ThirdPart.LOWER);
+        if (needsNeighbor && (!neighborState.is(this) || neighborState.getValue(FACING) != state.getValue(FACING)
+                || neighborState.getValue(THIRD).ordinal() != part.ordinal() + direction.getStepY())) {
             return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
@@ -181,7 +191,7 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
                 if (!targetPos.equals(pos) && target.is(this) && target.getValue(THIRD).ordinal() == i
                         && target.getValue(FACING) == state.getValue(FACING)) {
                     level.setBlock(targetPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
-                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+                        Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
                 }
             }
         }
@@ -195,7 +205,7 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
 
         @Override
         public String getSerializedName() {
-            return name().toLowerCase();
+            return name().toLowerCase(java.util.Locale.ROOT);
         }
     }
 }

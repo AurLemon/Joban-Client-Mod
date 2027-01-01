@@ -49,7 +49,10 @@ public final class FireAlarmBlock extends HorizontalDirectionalBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+        Direction face = context.getClickedFace();
+        if (face.getAxis().isVertical()) return null;
+        BlockState state = defaultBlockState().setValue(FACING, face.getOpposite());
+        return canSurvive(state, context.getLevel(), context.getClickedPos()) ? state : null;
     }
 
     @Override
@@ -74,9 +77,9 @@ public final class FireAlarmBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        Direction supportDirection = state.getValue(FACING).getOpposite();
+        Direction supportDirection = state.getValue(FACING);
         BlockPos supportPos = pos.relative(supportDirection);
-        return level.getBlockState(supportPos).isFaceSturdy(level, supportPos, state.getValue(FACING));
+        return level.getBlockState(supportPos).isFaceSturdy(level, supportPos, supportDirection.getOpposite());
     }
 
     @Override
@@ -87,7 +90,7 @@ public final class FireAlarmBlock extends HorizontalDirectionalBlock {
             LevelAccessor level,
             BlockPos pos,
             BlockPos neighborPos) {
-        if (direction == state.getValue(FACING).getOpposite() && !canSurvive(state, level, pos)) {
+        if (direction == state.getValue(FACING) && !canSurvive(state, level, pos)) {
             return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
@@ -101,7 +104,7 @@ public final class FireAlarmBlock extends HorizontalDirectionalBlock {
 
         BlockState poweredState = state.setValue(UNPOWERED, false);
         level.setBlock(pos, poweredState, Block.UPDATE_ALL);
-        updateRedstone(level, pos, poweredState);
+        updateRedstone(level, pos);
         level.scheduleTick(pos, this, 20);
         return InteractionResult.CONSUME;
     }
@@ -111,7 +114,7 @@ public final class FireAlarmBlock extends HorizontalDirectionalBlock {
         if (!state.getValue(UNPOWERED)) {
             BlockState resetState = state.setValue(UNPOWERED, true);
             level.setBlock(pos, resetState, Block.UPDATE_ALL);
-            updateRedstone(level, pos, resetState);
+            updateRedstone(level, pos);
         }
     }
 
@@ -130,8 +133,10 @@ public final class FireAlarmBlock extends HorizontalDirectionalBlock {
         return getSignal(state, level, pos, direction);
     }
 
-    private void updateRedstone(Level level, BlockPos pos, BlockState state) {
+    private void updateRedstone(Level level, BlockPos pos) {
         level.updateNeighborsAt(pos, this);
-        level.updateNeighborsAt(pos.relative(state.getValue(FACING).getOpposite()), this);
+        for (Direction direction : Direction.values()) {
+            level.updateNeighborsAt(pos.relative(direction), this);
+        }
     }
 }

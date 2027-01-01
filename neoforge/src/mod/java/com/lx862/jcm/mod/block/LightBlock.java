@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -23,7 +22,7 @@ import net.minecraft.util.RandomSource;
 import org.joml.Vector3f;
 
 public final class LightBlock extends Block {
-    public static final IntegerProperty LIGHT_LEVEL = IntegerProperty.create("light_level", 0, 15);
+    public static final IntegerProperty LIGHT_LEVEL = IntegerProperty.create("level", 0, 15);
 
     public LightBlock(BlockBehaviour.Properties properties) {
         super(properties.lightLevel(state -> state.getValue(LIGHT_LEVEL)));
@@ -81,10 +80,11 @@ public final class LightBlock extends Block {
             return InteractionResult.SUCCESS;
         }
 
-        if (!player.getItemInHand(InteractionHand.MAIN_HAND).is(asItem())) {
+        if (!player.isHolding(asItem())) {
             return InteractionResult.PASS;
         }
 
+        if (!player.mayBuild() || !level.mayInteract(player, pos)) return InteractionResult.PASS;
         int currentLevel = state.getValue(LIGHT_LEVEL);
         int nextLevel = currentLevel >= 15 ? 0 : currentLevel + 1;
         BlockState newState = state.setValue(LIGHT_LEVEL, nextLevel);

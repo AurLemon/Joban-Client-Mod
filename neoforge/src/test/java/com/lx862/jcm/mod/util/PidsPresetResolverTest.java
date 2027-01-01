@@ -55,7 +55,7 @@ class PidsPresetResolverTest {
     }
 
     @Test
-    void unsupportedScriptPresetFromResourceStackStillFallsBack() {
+    void invalidScriptLocationFromResourceStackStillFallsBack() {
         String resolved = PidsPresetResolver.resolvePresetIdFromJsonEntries(
                 "rv_pids",
                 "unsupported_script",
@@ -66,7 +66,7 @@ class PidsPresetResolverTest {
                             {
                               "id": "unsupported_script",
                               "name": "Unsupported Script",
-                              "scriptLocations": ["jsblock:scripts/custom/unsupported.js"]
+                              "scriptLocations": ["jsblock:scripts/custom/Invalid Path.js"]
                             }
                           ]
                         }
@@ -76,7 +76,7 @@ class PidsPresetResolverTest {
     }
 
     @Test
-    void unsupportedScriptPresetFromResourceStackIsRejected() {
+    void invalidScriptLocationFromResourceStackIsRejected() {
         boolean supported = PidsPresetResolver.isKnownSupportedPresetFromJsonEntries(
                 "rv_pids",
                 "unsupported_script",
@@ -86,7 +86,7 @@ class PidsPresetResolverTest {
                             {
                               "id": "unsupported_script",
                               "name": "Unsupported Script",
-                              "scriptLocations": ["jsblock:scripts/custom/unsupported.js"]
+                              "scriptLocations": ["jsblock:scripts/custom/Invalid Path.js"]
                             }
                           ]
                         }

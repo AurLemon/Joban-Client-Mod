@@ -31,6 +31,7 @@ import com.lx862.mtrscripting.core.api.MTRScriptingAPI;
 import com.lx862.mtrscripting.lib.org.mozilla.javascript.Context;
 import com.lx862.mtrscripting.lib.org.mozilla.javascript.Scriptable;
 import com.lx862.mtrscripting.mod.MTRScriptingMod;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
@@ -275,7 +276,7 @@ public class ScriptResourceUtil {
 
     @Deprecated
     public static String getNTEVersion() {
-        return "0.5.2+" + resolveMinecraftVersion(); // Hardcoded for backward compat
+        return "0.5.2+" + SharedConstants.getCurrentVersion().getName(); // Hardcoded for backward compat
     }
 
     @Deprecated
@@ -301,17 +302,6 @@ public class ScriptResourceUtil {
             }
 
             return ResourceLocation.fromNamespaceAndPath(baseFile.getNamespace(), FileSystems.getDefault().getPath(baseFile.getPath()).resolveSibling(result).normalize().toString().replace('\\', '/'));
-        }
-    }
-
-    private static String resolveMinecraftVersion() {
-        try {
-            Class<?> jcmClass = Class.forName("com.lx862.jcm.mod.JCM");
-            Object buildMetadata = jcmClass.getField("buildMetadata").get(null);
-            Object version = buildMetadata.getClass().getField("minecraftVersion").get(buildMetadata);
-            return version instanceof String str ? str : "unknown";
-        } catch (ReflectiveOperationException ignored) {
-            return "unknown";
         }
     }
 }

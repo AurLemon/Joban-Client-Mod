@@ -2,11 +2,11 @@ package com.lx862.jcm.mod.client.render;
 
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-final class PidsDestinationOptions {
+public final class PidsDestinationOptions {
     private PidsDestinationOptions() {
     }
 
-    static String[] getStandardDestinationOptions(
+    public static String[] getStandardDestinationOptions(
             String routeNumber,
             String destination,
             boolean embedRouteIntoDestination,

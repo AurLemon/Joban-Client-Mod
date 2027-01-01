@@ -11,7 +11,6 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -52,7 +51,7 @@ public class RVPIDSPole extends HorizontalDirectionalBlock {
 
         Direction facing = belowState.hasProperty(FACING)
                 ? belowState.getValue(FACING)
-                : context.getHorizontalDirection().getOpposite();
+                : context.getHorizontalDirection();
         return defaultBlockState()
                 .setValue(FACING, facing)
                 .setValue(IS_SLAB, shouldExtendForSlab(context.getLevel(), pos));
@@ -86,10 +85,7 @@ public class RVPIDSPole extends HorizontalDirectionalBlock {
             LevelAccessor level,
             BlockPos pos,
             BlockPos neighborPos) {
-        if (direction == Direction.DOWN && !canPlaceOn(neighborState)) {
-            return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-        }
-
+        // Upstream checks the lower attachment only at placement. Replacing a display must not delete its poles.
         return super.updateShape(
                 state.setValue(IS_SLAB, shouldExtendForSlab(level, pos)),
                 direction,
@@ -105,8 +101,7 @@ public class RVPIDSPole extends HorizontalDirectionalBlock {
 
     private static boolean shouldExtendForSlab(LevelAccessor level, BlockPos pos) {
         BlockState aboveState = level.getBlockState(pos.above());
-        return aboveState.getBlock() instanceof SlabBlock
-                && aboveState.hasProperty(BlockStateProperties.SLAB_TYPE)
+        return aboveState.hasProperty(BlockStateProperties.SLAB_TYPE)
                 && aboveState.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.TOP;
     }
 }

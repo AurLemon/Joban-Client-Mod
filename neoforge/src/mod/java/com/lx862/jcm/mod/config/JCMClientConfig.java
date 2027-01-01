@@ -1,5 +1,6 @@
 package com.lx862.jcm.mod.config;
 
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +39,7 @@ public final class JCMClientConfig {
         public final TrackedValue<Boolean> disableRailRendering = new TrackedValue<>(false);
         public final TrackedValue<Boolean> hideRidingVehicle = new TrackedValue<>(false);
         public final TrackedValue<Boolean> showDashboardTooltip = new TrackedValue<>(true);
+        public final TrackedValue<Boolean> legacyNteForgeAxes = new TrackedValue<>(false);
         public final TrackedValue<Boolean> railCullingImprovement = new TrackedValue<>(false);
     }
 
@@ -65,9 +67,30 @@ public final class JCMClientConfig {
             } catch (IOException exception) {
                 throw new UncheckedIOException("Failed to read JCM client config: " + CONFIG_PATH, exception);
             }
+        } else {
+            importLegacySettings(config, CONFIG_DIR.resolveSibling("jsblock_client.json"));
         }
         writeDefaultsIfMissing(config);
         return config;
+    }
+
+    private static void importLegacySettings(JCMClientConfig config, Path path) {
+        if (!Files.isRegularFile(path)) return;
+        try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            var legacy = JsonParser.parseReader(reader).getAsJsonObject();
+            var rendering = legacy.get("disable_rendering");
+            if (rendering != null && rendering.isJsonPrimitive() && rendering.getAsJsonPrimitive().isBoolean()) {
+                config.disableRendering.setValue(rendering.getAsBoolean());
+            }
+            var debug = legacy.get("debug_mode");
+            if (debug != null && debug.isJsonPrimitive() && debug.getAsJsonPrimitive().isBoolean()) {
+                config.debugMode.setValue(debug.getAsBoolean());
+                config.scripting.scriptDebugMode.setValue(debug.getAsBoolean());
+            }
+            // Never carry a legacy request to disable script restrictions into a new installation.
+        } catch (IOException | com.google.gson.JsonParseException | IllegalStateException error) {
+            org.slf4j.LoggerFactory.getLogger(JCMClientConfig.class).warn("Cannot read legacy JCM client settings", error);
+        }
     }
 
     private static void applyToml(JCMClientConfig config, List<String> lines) {
@@ -131,6 +154,8 @@ public final class JCMClientConfig {
                     config.mtrPatch.hideRidingVehicle.setValue(value);
                 } else if ("showDashboardTooltip".equals(key)) {
                     config.mtrPatch.showDashboardTooltip.setValue(value);
+                } else if ("legacyNteForgeAxes".equals(key)) {
+                    config.mtrPatch.legacyNteForgeAxes.setValue(value);
                 } else if ("railCullingImprovement".equals(key)) {
                     config.mtrPatch.railCullingImprovement.setValue(value);
                 }
@@ -219,6 +244,8 @@ public final class JCMClientConfig {
         lines.add("disableRailRendering = " + config.mtrPatch.disableRailRendering.value());
         lines.add("hideRidingVehicle = " + config.mtrPatch.hideRidingVehicle.value());
         lines.add("showDashboardTooltip = " + config.mtrPatch.showDashboardTooltip.value());
+        lines.add("# Legacy NTE arrays only. Set true for the Forge 2.2 sign convention on the X axis.");
+        lines.add("legacyNteForgeAxes = " + config.mtrPatch.legacyNteForgeAxes.value());
         lines.add("railCullingImprovement = " + config.mtrPatch.railCullingImprovement.value());
         return lines;
     }

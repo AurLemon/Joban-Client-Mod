@@ -81,7 +81,7 @@ public abstract class JCMPIDSBlock extends BaseEntityBlock implements EntityBloc
             BlockState otherState = level.getBlockState(otherPos);
             if (otherState.is(this) && otherState.getValue(FACING) == state.getValue(FACING).getOpposite()) {
                 level.setBlock(otherPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
-                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+                        Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
             }
         }
         return super.playerWillDestroy(level, pos, state, player);
@@ -95,7 +95,8 @@ public abstract class JCMPIDSBlock extends BaseEntityBlock implements EntityBloc
             LevelAccessor level,
             BlockPos pos,
             BlockPos neighborPos) {
-        if (hasSecondBlock() && direction == state.getValue(FACING) && !neighborState.is(this)) {
+        if (hasSecondBlock() && direction == state.getValue(FACING)
+                && (!neighborState.is(this) || neighborState.getValue(FACING) != direction.getOpposite())) {
             return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         }
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);

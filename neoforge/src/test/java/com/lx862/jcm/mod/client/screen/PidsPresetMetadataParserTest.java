@@ -65,7 +65,7 @@ class PidsPresetMetadataParserTest {
     }
 
     @Test
-    void laterResourceStackEntriesOverrideEarlierPresetDefinitionsById() {
+    void laterBuiltinEntriesOverrideEarlierDefinitionsAndKeepOtherPresets() {
         List<PidsPresetMetadata> presets = PidsPresetMetadataParser.parseAll(List.of(
                 """
                 {
@@ -78,7 +78,8 @@ class PidsPresetMetadataParserTest {
                     },
                     {
                       "id": "base_only",
-                      "name": "Base Only"
+                      "name": "Base Only",
+                      "background": "jsblock:textures/base.png"
                     }
                   ]
                 }
@@ -89,13 +90,15 @@ class PidsPresetMetadataParserTest {
                     {
                       "id": "rv_pids",
                       "name": "Override RV",
+                      "builtin": true,
                       "background": "jsblock:textures/override.png",
                       "color": "FFFFFF",
                       "showClock": true
                     },
                     {
                       "id": "override_only",
-                      "name": "Override Only"
+                      "name": "Override Only",
+                      "background": "jsblock:textures/override.png"
                     }
                   ]
                 }
@@ -120,7 +123,7 @@ class PidsPresetMetadataParserTest {
                     },
                     {
                       "id": "custom_unsupported_script",
-                      "name": "Custom Unsupported Script",
+                      "name": "Custom NonNative Script",
                       "scriptFiles": ["example:custom/script.js"]
                     }
                   ]
@@ -128,14 +131,14 @@ class PidsPresetMetadataParserTest {
                 """));
 
         PidsPresetMetadata customNativeAlias = findById(presets, "custom_native_alias");
-        PidsPresetMetadata customUnsupportedScript = findById(presets, "custom_unsupported_script");
+        PidsPresetMetadata customExternalScript = findById(presets, "custom_unsupported_script");
 
         assertNotNull(customNativeAlias);
-        assertNotNull(customUnsupportedScript);
+        assertNotNull(customExternalScript);
         assertTrue(customNativeAlias.usesNativeMvpRenderer());
         assertTrue(customNativeAlias.isSupportedInMvp());
-        assertFalse(customUnsupportedScript.usesNativeMvpRenderer());
-        assertFalse(customUnsupportedScript.isSupportedInMvp());
+        assertFalse(customExternalScript.usesNativeMvpRenderer());
+        assertTrue(customExternalScript.isSupportedInMvp());
     }
 
     @Test
@@ -151,7 +154,7 @@ class PidsPresetMetadataParserTest {
                     },
                     {
                       "id": "custom_mtr4_script_location_unsupported",
-                      "name": "Custom MTR4 Script Location Unsupported",
+                      "name": "Custom MTR4 Script Location NonNative",
                       "scriptLocations": ["example:custom/script.js"]
                     }
                   ]
@@ -159,16 +162,16 @@ class PidsPresetMetadataParserTest {
                 """));
 
         PidsPresetMetadata customMtr4ScriptLocationNative = findById(presets, "custom_mtr4_script_location_native");
-        PidsPresetMetadata customMtr4ScriptLocationUnsupported = findById(presets, "custom_mtr4_script_location_unsupported");
+        PidsPresetMetadata customMtr4ScriptLocationNonNative = findById(presets, "custom_mtr4_script_location_unsupported");
 
         assertNotNull(customMtr4ScriptLocationNative);
-        assertNotNull(customMtr4ScriptLocationUnsupported);
+        assertNotNull(customMtr4ScriptLocationNonNative);
         assertTrue(customMtr4ScriptLocationNative.scripted());
         assertTrue(customMtr4ScriptLocationNative.usesNativeMvpRenderer());
         assertTrue(customMtr4ScriptLocationNative.isSupportedInMvp());
-        assertTrue(customMtr4ScriptLocationUnsupported.scripted());
-        assertFalse(customMtr4ScriptLocationUnsupported.usesNativeMvpRenderer());
-        assertFalse(customMtr4ScriptLocationUnsupported.isSupportedInMvp());
+        assertTrue(customMtr4ScriptLocationNonNative.scripted());
+        assertFalse(customMtr4ScriptLocationNonNative.usesNativeMvpRenderer());
+        assertTrue(customMtr4ScriptLocationNonNative.isSupportedInMvp());
     }
 
     @Test
@@ -185,7 +188,7 @@ class PidsPresetMetadataParserTest {
                     },
                     {
                       "id": "custom_inline_unsupported",
-                      "name": "Custom Inline Unsupported",
+                      "name": "Custom Inline NonNative",
                       "scriptTexts": ["function render(){return 'nope';}"]
                     }
                   ]
@@ -193,14 +196,14 @@ class PidsPresetMetadataParserTest {
                 """.formatted(toJsonStringLiteral(pids1aScript))));
 
         PidsPresetMetadata customInlineNative = findById(presets, "custom_inline_native");
-        PidsPresetMetadata customInlineUnsupported = findById(presets, "custom_inline_unsupported");
+        PidsPresetMetadata customInlineNonNative = findById(presets, "custom_inline_unsupported");
 
         assertNotNull(customInlineNative);
-        assertNotNull(customInlineUnsupported);
+        assertNotNull(customInlineNonNative);
         assertTrue(customInlineNative.usesNativeMvpRenderer());
         assertTrue(customInlineNative.isSupportedInMvp());
-        assertFalse(customInlineUnsupported.usesNativeMvpRenderer());
-        assertFalse(customInlineUnsupported.isSupportedInMvp());
+        assertFalse(customInlineNonNative.usesNativeMvpRenderer());
+        assertTrue(customInlineNonNative.isSupportedInMvp());
     }
 
     @Test
@@ -217,7 +220,7 @@ class PidsPresetMetadataParserTest {
                     },
                     {
                       "id": "custom_mtr4_unsupported",
-                      "name": "Custom MTR4 Unsupported",
+                      "name": "Custom MTR4 NonNative",
                       "prependExpressions": ["function render(){return 'nope';}"]
                     }
                   ]
@@ -225,16 +228,16 @@ class PidsPresetMetadataParserTest {
                 """.formatted(toJsonStringLiteral(pids1aScript))));
 
         PidsPresetMetadata customMtr4Native = findById(presets, "custom_mtr4_native");
-        PidsPresetMetadata customMtr4Unsupported = findById(presets, "custom_mtr4_unsupported");
+        PidsPresetMetadata customMtr4NonNative = findById(presets, "custom_mtr4_unsupported");
 
         assertNotNull(customMtr4Native);
-        assertNotNull(customMtr4Unsupported);
+        assertNotNull(customMtr4NonNative);
         assertTrue(customMtr4Native.scripted());
         assertTrue(customMtr4Native.usesNativeMvpRenderer());
         assertTrue(customMtr4Native.isSupportedInMvp());
-        assertTrue(customMtr4Unsupported.scripted());
-        assertFalse(customMtr4Unsupported.usesNativeMvpRenderer());
-        assertFalse(customMtr4Unsupported.isSupportedInMvp());
+        assertTrue(customMtr4NonNative.scripted());
+        assertFalse(customMtr4NonNative.usesNativeMvpRenderer());
+        assertTrue(customMtr4NonNative.isSupportedInMvp());
     }
 
     private static PidsPresetMetadata findById(List<PidsPresetMetadata> presets, String id) {

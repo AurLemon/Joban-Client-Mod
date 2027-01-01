@@ -18,10 +18,10 @@ public final class StaticSignalLightBlockEntity extends BlockEntity {
     }
 
     public enum SignalType {
-        BLUE(0xFF2E8BFF, false),
-        GREEN(0xFF2EE66B, false),
-        RED_BELOW(0xFFFF2A2A, false),
-        RED_TOP(0xFFFF2A2A, true);
+        BLUE(0xFF0000FF, true),
+        GREEN(0xFF00FF00, false),
+        RED_BELOW(0xFFFF0000, false),
+        RED_TOP(0xFFFF0000, true);
 
         private final int color;
         private final boolean top;

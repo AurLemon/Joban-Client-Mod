@@ -7,21 +7,23 @@ import com.lx862.jcm.mod.util.PidsPresetResolver;
 import com.lx862.jcm.mod.util.PidsPlatformResolver;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongAVLTreeSet;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongIterator;
 
-public class PidsConfigScreen extends Screen {
+public class PidsConfigScreen extends PidsScrollableScreen {
     private static final int PREVIEW_WIDTH = 96;
     private static final int PREVIEW_HEIGHT = 36;
+    // Match PidsSavePayload and PidsProjectorSavePayload. A long from an old world
+    // may use all 20 signed digits, plus a comma and space.
+    private static final int MAX_PLATFORMS = 128;
+    private static final int MAX_MESSAGE_LENGTH = 100;
     private static final int LABEL_COLOR = 0xA0A0A0;
 
     private final BlockPos blockPos;
@@ -71,7 +73,8 @@ public class PidsConfigScreen extends Screen {
     @Override
     protected void init() {
         int centerX = width / 2;
-        int top = getTop();
+        int buttonsOffset = getRowsTop(0) + customMessages.length * 24 + (PidsRenderCalibrationFeature.isEnabled() ? 64 : 38);
+        int top = startLayout(buttonsOffset + 20);
         int left = centerX - 100;
 
         messageBoxes.clear();
@@ -88,29 +91,30 @@ public class PidsConfigScreen extends Screen {
                 .size(96, 20)
                 .build());
 
-        platformIdsBox = new EditBox(font, left, top + 56, 200, 20, Component.literal("Platform IDs"));
-        platformIdsBox.setMaxLength(256);
+        platformIdsBox = new EditBox(font, left, top + 76, 200, 20, Component.literal("Platform IDs"));
+        platformIdsBox.setMaxLength(Math.max(MAX_PLATFORMS, initialPlatformIds.length) * 22);
         platformIdsBox.setValue(joinPlatformIds(initialPlatformIds));
         platformIdsBox.setResponder(ignored -> updateSaveButtonState());
         addRenderableWidget(platformIdsBox);
 
         nearbyButton = addRenderableWidget(Button.builder(Component.literal("Use Nearby"), button -> fillNearbyPlatforms())
-                .pos(centerX - 100, top + 80)
+                .pos(centerX - 100, top + 100)
                 .size(96, 20)
                 .build());
 
         selectPlatformsButton = addRenderableWidget(Button.builder(Component.literal("Select"), button -> openPlatformSelector())
-                .pos(centerX + 4, top + 80)
+                .pos(centerX + 4, top + 100)
                 .size(96, 20)
                 .build());
 
-        initProjectorControls(left, top + 108);
+        initProjectorControls(left, top + 140);
 
         int rowsTop = getRowsTop(top);
         for (int i = 0; i < customMessages.length; i++) {
             EditBox messageBox = new EditBox(font, centerX - 100, rowsTop + i * 24, 134, 20, Component.literal("Message " + (i + 1)));
-            messageBox.setMaxLength(100);
+            messageBox.setMaxLength(Math.max(MAX_MESSAGE_LENGTH, customMessages[i] == null ? 0 : customMessages[i].length()));
             messageBox.setValue(customMessages[i] == null ? "" : customMessages[i]);
+            messageBox.setResponder(ignored -> updateSaveButtonState());
             messageBoxes.add(addRenderableWidget(messageBox));
 
             Checkbox checkbox = Checkbox.builder(Component.translatable("gui.jsblock.pids.listview.widget.row_hidden"), font)
@@ -127,7 +131,7 @@ public class PidsConfigScreen extends Screen {
                 .selected(initialHidePlatformNumber)
                 .build());
 
-        int buttonsTop = rowsTop + customMessages.length * 24 + (PidsRenderCalibrationFeature.isEnabled() ? 64 : 38);
+        int buttonsTop = top + buttonsOffset;
         if (PidsRenderCalibrationFeature.isEnabled()) {
             addRenderableWidget(Button.builder(Component.literal("Render Calibration"), button -> openRenderCalibration())
                     .pos(centerX - 100, rowsTop + customMessages.length * 24 + 36)
@@ -150,31 +154,30 @@ public class PidsConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int centerX = width / 2;
-        int top = getTop();
+        int top = contentTop();
         int left = centerX - 100;
-        guiGraphics.drawCenteredString(font, title, centerX, top - 18, 0xFFFFFF);
+        guiGraphics.drawCenteredString(font, title, centerX, top - 21, 0xFFFFFF);
         guiGraphics.drawString(font, Component.literal("Preset ID"), left, top - 10, LABEL_COLOR, false);
-        guiGraphics.drawString(font, Component.literal("Preset: " + PidsPresetCatalog.describePreset(presetIdBox.getValue().trim())), left, top + 24, 0x7FBF7F, false);
+        guiGraphics.drawString(font, font.plainSubstrByWidth(PidsPresetCatalog.describePreset(presetIdBox.getValue().trim()), 99), left, top + 24, 0x7FBF7F, false);
         renderPresetStatus(guiGraphics, left, top + 36);
         drawPresetPreview(guiGraphics, left + 104, top + 24, PREVIEW_WIDTH, PREVIEW_HEIGHT);
-        guiGraphics.drawString(font, Component.literal("Platform IDs (comma separated)"), left, top + 44, LABEL_COLOR, false);
-        guiGraphics.drawString(font, Component.literal(getNearbyPlatformHint()), left, top + 106, 0x7FBF7F, false);
+        guiGraphics.drawString(font, Component.literal("Platform IDs (comma separated)"), left, top + 64, LABEL_COLOR, false);
+        guiGraphics.drawString(font, font.plainSubstrByWidth(getNearbyPlatformHint(), 200), left, top + 124, 0x7FBF7F, false);
 
-        renderProjectorLabels(guiGraphics, left, top + 108);
+        renderProjectorLabels(guiGraphics, left, top + 140);
 
         int rowsTop = getRowsTop(top);
         for (int i = 0; i < messageBoxes.size(); i++) {
-            guiGraphics.drawString(font, Component.literal("Row " + (i + 1)), left, rowsTop + i * 24 - 12, LABEL_COLOR, false);
+            guiGraphics.drawString(font, Component.literal("Row " + (i + 1)), left - 32, rowsTop + i * 24 + 6, LABEL_COLOR, false);
         }
     }
 
     protected void save() {
         LongAVLTreeSet platformIds = parsePlatformIds(platformIdsBox.getValue());
-        if (platformIds == null) {
+        if (!saveButton.active || platformIds == null) {
             return;
         }
 
@@ -214,9 +217,25 @@ public class PidsConfigScreen extends Screen {
     }
 
     private void updateSaveButtonState() {
-        boolean presetSupported = isCurrentPresetSupported();
         if (saveButton != null) {
-            saveButton.active = parsePlatformIds(platformIdsBox.getValue()) != null && presetSupported;
+            var ids = parsePlatformIds(platformIdsBox.getValue());
+            boolean validPlatforms = ids != null && ids.size() <= MAX_PLATFORMS;
+            platformIdsBox.setTextColor(validPlatforms ? 0xE0E0E0 : 0xFF7777);
+            boolean valid = validPlatforms && isCurrentPresetSupported();
+            for (EditBox message : messageBoxes) {
+                boolean fits = message.getValue().length() <= MAX_MESSAGE_LENGTH;
+                message.setTextColor(fits ? 0xE0E0E0 : 0xFF7777);
+                valid &= fits;
+            }
+            if (hasProjectorControls()) {
+                for (EditBox box : List.of(offsetXBox, offsetYBox, offsetZBox, rotateXBox, rotateYBox, rotateZBox, scaleBox)) {
+                    double value = parseDoubleOrDefault(box, Double.NaN);
+                    boolean fits = Float.isFinite((float) value) && (box != scaleBox || value > 0);
+                    box.setTextColor(fits ? 0xE0E0E0 : 0xFF7777);
+                    valid &= fits;
+                }
+            }
+            saveButton.active = valid;
         }
         if (nearbyButton != null) {
             nearbyButton.active = !PidsPlatformResolver.findNearbyPlatforms(blockPos).isEmpty();
@@ -227,37 +246,24 @@ public class PidsConfigScreen extends Screen {
     }
 
     private void renderPresetStatus(GuiGraphics guiGraphics, int left, int y) {
-        PidsPresetCatalog.PresetDefinition preset = PidsPresetCatalog.getPreset(presetIdBox.getValue().trim());
-        String presetId = presetIdBox.getValue().trim();
-        if (preset == null) {
-            if (!presetId.isEmpty()) {
-                guiGraphics.drawString(font, Component.literal("Preset ID not found in current resource stack"), left, y, 0xD87070, false);
-            }
-            return;
-        }
-
-        if (!preset.scripted()) {
-            guiGraphics.drawString(font, Component.literal("Built-in static preset ready"), left, y, 0x70B070, false);
-        } else if (preset.usesNativeMvpRenderer()) {
-            guiGraphics.drawString(font, Component.literal("Script preset currently uses native compatibility rendering"), left, y, 0x70B070, false);
-        } else {
-            guiGraphics.drawString(font, Component.literal("Script preset selected, but runtime script migration is incomplete"), left, y, 0xD87070, false);
-        }
+        String id = presetIdBox.getValue().trim();
+        if (id.isEmpty()) return;
+        var preset = PidsPresetCatalog.getPreset(id);
+        boolean supported = preset != null && preset.isAllowedFor(pidsType) && preset.isSupportedInMvp();
+        String label = !supported ? "Unavailable" : preset.scripted() ? "Script" : "Static";
+        guiGraphics.drawString(font, label, left, y, supported ? 0x70B070 : 0xD87070, false);
     }
 
     private boolean isCurrentPresetSupported() {
-        return PidsPresetResolver.isKnownSupportedPreset(
-                pidsType,
-                presetIdBox.getValue().trim(),
-                Minecraft.getInstance().getResourceManager());
+        String id = presetIdBox.getValue().trim();
+        if (id.isEmpty()) return true;
+        var preset = PidsPresetCatalog.getPreset(id);
+        return preset != null && preset.isAllowedFor(pidsType) && preset.isSupportedInMvp();
     }
 
     private String resolveCurrentPresetId() {
-        return PidsPresetResolver.resolvePresetId(
-                pidsType,
-                presetIdBox.getValue().trim(),
-                PidsPresetResolver.getDefaultPresetIdForType(pidsType),
-                Minecraft.getInstance().getResourceManager());
+        String id = presetIdBox.getValue().trim();
+        return id.isEmpty() ? PidsPresetResolver.getDefaultPresetIdForType(pidsType) : id;
     }
 
     private static String joinPlatformIds(long[] platformIds) {
@@ -297,7 +303,7 @@ public class PidsConfigScreen extends Screen {
 
     private void fillNearbyPlatforms() {
         LongAVLTreeSet nearbyPlatforms = PidsPlatformResolver.findNearbyPlatforms(blockPos);
-        platformIdsBox.setValue(joinPlatformIds(nearbyPlatforms.toLongArray()));
+        setSelectedPlatforms(nearbyPlatforms.toLongArray());
         updateSaveButtonState();
     }
 
@@ -306,7 +312,7 @@ public class PidsConfigScreen extends Screen {
     }
 
     private void openPresetSelector() {
-        minecraft.setScreen(new PidsPresetSelectScreen(blockPos, pidsType, presetIdBox.getValue().trim(), this));
+        minecraft.setScreen(new PidsPresetSelectScreen(pidsType, presetIdBox.getValue().trim(), this));
     }
 
     private void openRenderCalibration() {
@@ -348,14 +354,8 @@ public class PidsConfigScreen extends Screen {
         return ProjectorState.DEFAULT;
     }
 
-    private int getTop() {
-        int projectorHeight = hasProjectorControls() ? 72 : 0;
-        int calibrationHeight = PidsRenderCalibrationFeature.isEnabled() ? 14 : 0;
-        return Math.max(24, height / 2 - 100 - customMessages.length * 12 - projectorHeight / 2 - calibrationHeight);
-    }
-
     private int getRowsTop(int top) {
-        return top + (hasProjectorControls() ? 192 : 120);
+        return top + (hasProjectorControls() ? 250 : 140);
     }
 
     private void initProjectorControls(int left, int projectorTop) {
@@ -367,10 +367,10 @@ public class PidsConfigScreen extends Screen {
         offsetXBox = addProjectorBox(left, projectorTop + 12, state.offsetX());
         offsetYBox = addProjectorBox(left + 68, projectorTop + 12, state.offsetY());
         offsetZBox = addProjectorBox(left + 136, projectorTop + 12, state.offsetZ());
-        rotateXBox = addProjectorBox(left, projectorTop + 36, state.rotateX());
-        rotateYBox = addProjectorBox(left + 68, projectorTop + 36, state.rotateY());
-        rotateZBox = addProjectorBox(left + 136, projectorTop + 36, state.rotateZ());
-        scaleBox = addProjectorBox(left, projectorTop + 60, state.scale());
+        rotateXBox = addProjectorBox(left, projectorTop + 48, state.rotateX());
+        rotateYBox = addProjectorBox(left + 68, projectorTop + 48, state.rotateY());
+        rotateZBox = addProjectorBox(left + 136, projectorTop + 48, state.rotateZ());
+        scaleBox = addProjectorBox(left, projectorTop + 84, state.scale());
     }
 
     private void renderProjectorLabels(GuiGraphics guiGraphics, int left, int projectorTop) {
@@ -378,21 +378,20 @@ public class PidsConfigScreen extends Screen {
             return;
         }
 
-        guiGraphics.drawString(font, Component.literal("Projection Offset"), left, projectorTop, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.literal("X"), left, projectorTop + 24, 0x7F7F7F, false);
-        guiGraphics.drawString(font, Component.literal("Y"), left + 68, projectorTop + 24, 0x7F7F7F, false);
-        guiGraphics.drawString(font, Component.literal("Z"), left + 136, projectorTop + 24, 0x7F7F7F, false);
-        guiGraphics.drawString(font, Component.literal("Rotation"), left, projectorTop + 48, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.literal("Pitch"), left, projectorTop + 72, 0x7F7F7F, false);
-        guiGraphics.drawString(font, Component.literal("Yaw"), left + 68, projectorTop + 72, 0x7F7F7F, false);
-        guiGraphics.drawString(font, Component.literal("Roll"), left + 136, projectorTop + 72, 0x7F7F7F, false);
-        guiGraphics.drawString(font, Component.literal("Scale"), left, projectorTop + 96, 0xA0A0A0, false);
+        guiGraphics.drawString(font, "Offset X", left, projectorTop, LABEL_COLOR, false);
+        guiGraphics.drawString(font, "Offset Y", left + 68, projectorTop, LABEL_COLOR, false);
+        guiGraphics.drawString(font, "Offset Z", left + 136, projectorTop, LABEL_COLOR, false);
+        guiGraphics.drawString(font, "Pitch", left, projectorTop + 36, LABEL_COLOR, false);
+        guiGraphics.drawString(font, "Yaw", left + 68, projectorTop + 36, LABEL_COLOR, false);
+        guiGraphics.drawString(font, "Roll", left + 136, projectorTop + 36, LABEL_COLOR, false);
+        guiGraphics.drawString(font, "Scale", left, projectorTop + 72, LABEL_COLOR, false);
     }
 
     private EditBox addProjectorBox(int x, int y, double value) {
         EditBox box = new EditBox(font, x, y, 60, 20, Component.empty());
         box.setMaxLength(32);
         box.setValue(formatProjectorNumber(value));
+        box.setResponder(ignored -> updateSaveButtonState());
         addRenderableWidget(box);
         return box;
     }
@@ -424,47 +423,20 @@ public class PidsConfigScreen extends Screen {
     }
 
     private static String formatProjectorNumber(double value) {
-        if (Math.abs(value - Math.rint(value)) < 0.000001D) {
+        if (value == Math.rint(value) && Math.abs(value) < Long.MAX_VALUE) {
             return Long.toString(Math.round(value));
         }
         return Double.toString(value);
     }
 
-    private ScreenState captureState() {
-        String[] currentMessages = new String[messageBoxes.size()];
-        boolean[] currentRowHidden = new boolean[rowHiddenBoxes.size()];
-        for (int i = 0; i < messageBoxes.size(); i++) {
-            currentMessages[i] = messageBoxes.get(i).getValue();
-            currentRowHidden[i] = rowHiddenBoxes.get(i).selected();
-        }
-
-        return new ScreenState(
-                pidsType,
-                currentMessages,
-                currentRowHidden,
-                hidePlatformNumberCheckbox.selected(),
-                presetIdBox.getValue(),
-                currentPlatformIds().toLongArray(),
-                title);
+    void setSelectedPlatforms(long[] ids) {
+        String value = joinPlatformIds(ids);
+        platformIdsBox.setMaxLength(Math.max(MAX_PLATFORMS * 22, value.length()));
+        platformIdsBox.setValue(value);
     }
 
-    public static ScreenState captureState(Screen screen) {
-        if (screen instanceof PidsConfigScreen pidsConfigScreen) {
-            return pidsConfigScreen.captureState();
-        }
-        throw new IllegalArgumentException("Expected PidsConfigScreen return screen");
-    }
-
-    public static PidsConfigScreen createRestored(BlockPos blockPos, ScreenState state, long[] platformIdsOverride, String presetIdOverride) {
-        return new PidsConfigScreen(
-                state.title(),
-                blockPos,
-                state.pidsType(),
-                state.customMessages(),
-                state.rowHidden(),
-                state.hidePlatformNumber(),
-                presetIdOverride == null ? state.presetId() : presetIdOverride,
-                platformIdsOverride == null ? state.platformIds() : platformIdsOverride);
+    void setSelectedPreset(String id) {
+        presetIdBox.setValue(id);
     }
 
     protected record ProjectorState(
@@ -476,21 +448,6 @@ public class PidsConfigScreen extends Screen {
             double rotateZ,
             double scale) {
         private static final ProjectorState DEFAULT = new ProjectorState(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 1.0D);
-    }
-
-    public record ScreenState(
-            String pidsType,
-            String[] customMessages,
-            boolean[] rowHidden,
-            boolean hidePlatformNumber,
-            String presetId,
-            long[] platformIds,
-            Component title) {
-        public ScreenState {
-            customMessages = customMessages.clone();
-            rowHidden = rowHidden.clone();
-            platformIds = platformIds.clone();
-        }
     }
 
     private void drawPresetPreview(GuiGraphics guiGraphics, int x, int y, int width, int height) {
