@@ -1,6 +1,5 @@
 package com.lx862.jcm.mod.client;
 
-import com.lx862.jcm.mod.client.debug.JcmDebugLog;
 import com.lx862.mtrscripting.mod.impl.mtr.MTRContentScripting;
 import com.lx862.jcm.mod.scripting.vehicle.VehicleDataCache;
 import com.lx862.jcm.mod.scripting.vehicle.VehicleRuntimeBridge;
@@ -70,8 +69,6 @@ public final class JCMClientLifecycle {
 
     public static void clearClientCaches() {
         SINGLE_INSTRUCTION_LIFTS.clear();
-        JcmDebugLog.resetRateLimit();
-        JcmDebugLog.log("client", "Clearing client caches and runtime state");
         VehicleDataCache.clearData();
         com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleDataCache.clearData();
         VehicleRuntimeBridge.clear();

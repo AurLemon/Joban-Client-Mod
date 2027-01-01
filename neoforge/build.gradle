@@ -31,6 +31,26 @@ sourceSets.main.java.setSrcDirs(
                 ? ["src/shared/java", rhinoSourceDir]
                 : ["src/${neoForgeSourceSet}/java", "src/runtime/java", "src/shared/java", rhinoSourceDir])
 
+// The SP1900 script fixtures must never participate in a normal client reload.
+sourceSets.test.resources.srcDir("src/smoke/resources")
+if (!compatibilityOnlySourceSet && project.hasProperty("jcmClientSmoke")) {
+    sourceSets.main.java.srcDir("src/smoke/java")
+    sourceSets.main.resources.srcDir("src/smoke/resources")
+}
+
+tasks.named("jar") {
+    exclude "com/lx862/jcm/mod/gametest/**", "data/jsblock/structure/*empty_9x5x9.nbt"
+    exclude "com/lx862/jcm/mod/server/JCMSmokeServerHooks*.class"
+    exclude "com/lx862/jcm/mod/client/JCMClientSmoke*.class", "assets/mtr/mtr_custom_resources_pending_migration.json"
+}
+
+tasks.register("smokeJar", Jar) {
+    from sourceSets.main.output
+    destinationDirectory.set(layout.buildDirectory.dir("smoke"))
+    archiveFileName.set("JCM-server-smoke.jar")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 if (compatibilityOnlySourceSet) {
     // The focused compatibility checks only validate the shared helper surface.
     // Do not drag the full NeoForge implementation into this narrow 1.21.1 test pass.
@@ -127,7 +147,7 @@ tasks.register("generateMinimalMtrWorld", JavaExec) {
 
 tasks.register("moveBuild") {
     onlyIf { isSupportedMinecraftVersion }
-    dependsOn tasks.named("renderCalibrationJar")
+    dependsOn tasks.named("jar")
     doLast {
         delete fileTree("../build").matching {
             include "**/*neoforge*"
@@ -136,38 +156,12 @@ tasks.register("moveBuild") {
             from "build/libs/JCM-neoforge-${version}.jar"
             into "../build"
         }
-        copy {
-            from "build/libs/JCM-neoforge-${version}-render-calibration.jar"
-            into "../build"
-        }
     }
-}
-
-def renderCalibrationFlagDir = layout.buildDirectory.dir("generated/renderCalibrationFlag")
-
-tasks.register("renderCalibrationJar", Jar) {
-    onlyIf { isSupportedMinecraftVersion }
-    dependsOn tasks.named("jar")
-    archiveBaseName = "JCM-neoforge"
-    archiveVersion = "${version}"
-    archiveClassifier = "render-calibration"
-
-    from(zipTree(tasks.named("jar").flatMap { it.archiveFile }))
-
-    doFirst {
-        def targetDir = renderCalibrationFlagDir.get().asFile
-        def flagFile = new File(targetDir, "assets/jsblock/render_calibration_enabled.flag")
-        flagFile.parentFile.mkdirs()
-        flagFile.text = "enabled\n"
-    }
-
-    from(renderCalibrationFlagDir)
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 tasks.named("build").configure {
     if (isSupportedMinecraftVersion) {
-        finalizedBy tasks.renderCalibrationJar, tasks.moveBuild
+        finalizedBy tasks.moveBuild
     }
 }
 

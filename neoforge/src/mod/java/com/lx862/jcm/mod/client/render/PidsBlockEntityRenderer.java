@@ -94,6 +94,11 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         renderDisplayFace(blockEntity, poseStack, bufferSource, facing, profile, customMessages, rowHidden, targetPlatforms, arrivals, mixedCarLength, packedLight, true);
     }
 
+    private void positionDisplay(PoseStack pose, boolean backFace, float top, float depth, float tilt) {
+        pose.translate(displayWidth / (2 * 96.0F) - 0.5F, top, backFace ? depth : -depth);
+        if (tilt != 0) pose.mulPose(Axis.XP.rotationDegrees(backFace ? tilt : -tilt));
+    }
+
     private void renderDisplayFace(
             T blockEntity,
             PoseStack poseStack,
@@ -110,9 +115,13 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         PoseStack local = new PoseStack();
         local.translate(0.5D, 0.5D, 0.5D);
         local.mulPose(Axis.YP.rotationDegrees(90.0F - facing.toYRot()));
-        PidsRenderCalibration.Transform calibration = PidsRenderCalibration.getEffectiveTransform(blockEntity.getPIDSType()).transform(backFace);
-        local.translate(calibration.x(), calibration.y(), calibration.z());
-        local.mulPose(Axis.XP.rotationDegrees(calibration.tilt()));
+        // Center the paired displays at the seam. Projectors use their own transform.
+        switch (blockEntity.getPIDSType()) {
+            case "pids_1a" -> positionDisplay(local, backFace, 0.155F, 0.130F, 0);
+            case "lcd_pids" -> positionDisplay(local, backFace, 0.125F, 0.130F, 0);
+            case "rv_pids" -> positionDisplay(local, backFace, 0.140F, 0.128F, 0);
+            case "rv_pids_sil_1", "rv_pids_sil_2" -> positionDisplay(local, backFace, 0.155F, 0.650F, 22.5F);
+        }
         local.mulPose(Axis.ZP.rotationDegrees(180.0F));
         applyAdditionalTransforms(blockEntity, local);
         local.scale(PIXEL_SCALE, PIXEL_SCALE, PIXEL_SCALE);

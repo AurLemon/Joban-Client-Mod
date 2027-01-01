@@ -16,6 +16,16 @@ JDK 21，NeoForge 1.21.1，编译基线为官方 MTR 4.1.0-beta.2。后续 Beta 
 bash gradlew -Pminecraft_version=1.21.1 setupFiles :neoforge:assemble
 ```
 
+## 2.2.3 Compat 3（2027-01-01）
+
+Minecraft 1.21.1 / NeoForge 21.1.234 / MTR 4.1.0。双端替换旧版，勿重复安装。
+
+移除到站屏校准页、增量配置、专用校准包、空日志和旧占位类。保留正常编辑、双面画布定位和轻铁倾角。正式 JAR 不包含 GameTest 类和结构、测试钩子或 SP1900 空脚本。第三方资源包提供的车型脚本仍由原加载器处理。
+
+开发时用 -PjcmClientSmoke 配合 :neoforge:runClient 加载原有冒烟资源。:neoforge:smokeJar 只供服务端冒烟脚本使用，输出在 neoforge/build/smoke，不能发给玩家。GameTest 由 NeoForge 扫描 @GameTestHolder。普通构建不需要这些参数。
+
+Mac 隔离联机验证南屿 SP1900 车厢正常显示。若旧服使用按旧版脚本处理器编写的 JCM Route Guard，需单独复核注入点。
+
 ## 2.2.3 Compat 2（2027-01-01）
 
 Minecraft 1.21.1 / NeoForge 21.1.234 / MTR 4.1.0。构建依赖锁定 4.1.0-beta.2。维护版本在上游版本后追加 `-compat-2`，Release 附件另标 MC 与 MTR 版本。双端同时替换旧文件，避免同时加载两份。

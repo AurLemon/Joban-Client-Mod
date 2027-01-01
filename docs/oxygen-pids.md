@@ -6,7 +6,7 @@
 
 - PIDSBlockEntity 的存档和首包共用 writeDisplayData。客户端加载区块时通过 getUpdateTag 接收配置，刷子保存后由 UPDATE_CLIENTS 和 getUpdatePacket 刷新。投影仪在发更新前先应用偏移、旋转和比例。旧字段名保持不变。
 - 原来的 RV 和关门预设会开启宽度为零的线路徽章，内边距令文本可用宽度变成负数。现在按原 JsonPIDSPreset 把线路号并入目的地。隐藏站台号和自定义消息不会占用空的站台列，非正宽度不提交文字。
-- 画布按原版 PIDSPresetBase 的 96 像素每格换算。1A 为 186 × 60，LCD 为 133 × 72，RV 与轻铁为 136 × 76。PidsRenderCalibration 从双块接缝推导横向原点。轻铁沿外壳两侧使用相反的 22.5 度倾角。本地校准仍按相对基准的增量加载。
+- 画布按原版 PIDSPresetBase 的 96 像素每格换算。1A 为 186 × 60，LCD 为 133 × 72，RV 与轻铁为 136 × 76。PidsBlockEntityRenderer 按画布宽度和双块接缝推导横向原点。轻铁沿外壳两侧使用相反的 22.5 度倾角。不再读取本地校准文件。
 - 依据相机到面板平面的有符号距离跳过背向内容，背景、图标、文字设置独立深度。投影仪不要求普通屏的 FACING 属性，偏移以方块为单位，文字最后换算成像素。
 - 内置 1A 的行数、颜色和文字比例来自 pids_1a.js，其他内置屏从预设读取字体、背景、隐藏行、天气、时钟和站台列。外部脚本引擎没有在此轮扩展，未知预设回到设备默认样式。
 
@@ -22,7 +22,7 @@
 
 JCMShapes 复用 MTR 的方向旋转。车挡、斜顶和车间隔栏区分玩家碰撞与选取外形。绿色紧急停车柱按模型分段，宽 8/16 格，深 1/16 格，顶部高 12/16 格。三段式立柱必须同时有三格空间。站名立牌按原 MTR 底部双脚、中段面板与顶部短板处理。保留已有注册、存档键和互动方式。
 
-构建时不要将 Fabric 资源直接同步到 NeoForge。实际 setupFiles 对比涉及 97 个已有资源文件，包括 LCD 和 KCR 字体、物品模型和方块状态。1.21.1 分支用 bash gradlew -Pminecraft_version=1.21.1 :neoforge:build。发行使用不含 render-calibration 后缀的主包。
+构建时不要将 Fabric 资源直接同步到 NeoForge。实际 setupFiles 对比涉及 97 个已有资源文件，包括 LCD 和 KCR 字体、物品模型和方块状态。1.21.1 分支用 bash gradlew -Pminecraft_version=1.21.1 :neoforge:build。只生成常规运行包。
 
 ## Phase 1 生存行为（2027-01-01）
 

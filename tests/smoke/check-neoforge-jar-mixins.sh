@@ -2,7 +2,8 @@
 set -euo pipefail
 
 SANDBOX_DIR="${SANDBOX_DIR:-$HOME/code/sandbox/Joban-Client-Mod}"
-JCM_JAR="${JCM_JAR:-$SANDBOX_DIR/neoforge/build/libs/JCM-neoforge-2.2.3+1.21.1.jar}"
+JCM_VERSION="$(sed -n 's/^mod_version=//p' "$(dirname "$0")/../../gradle.properties")"
+JCM_JAR="${JCM_JAR:-$SANDBOX_DIR/neoforge/build/libs/JCM-neoforge-${JCM_VERSION}+1.21.1.jar}"
 
 if [[ ! -f "$JCM_JAR" ]]; then
   echo "Missing JCM jar: $JCM_JAR" >&2

@@ -1,6 +1,5 @@
 package com.lx862.jcm.mod.client.screen;
 
-import com.lx862.jcm.mod.client.render.PidsRenderCalibrationFeature;
 import com.lx862.jcm.mod.networking.NeoForgeNetworking;
 import com.lx862.jcm.mod.networking.payload.PidsSavePayload;
 import com.lx862.jcm.mod.util.PidsPresetResolver;
@@ -73,7 +72,7 @@ public class PidsConfigScreen extends PidsScrollableScreen {
     @Override
     protected void init() {
         int centerX = width / 2;
-        int buttonsOffset = getRowsTop(0) + customMessages.length * 24 + (PidsRenderCalibrationFeature.isEnabled() ? 64 : 38);
+        int buttonsOffset = getRowsTop(0) + customMessages.length * 24 + 38;
         int top = startLayout(buttonsOffset + 20);
         int left = centerX - 100;
 
@@ -132,12 +131,6 @@ public class PidsConfigScreen extends PidsScrollableScreen {
                 .build());
 
         int buttonsTop = top + buttonsOffset;
-        if (PidsRenderCalibrationFeature.isEnabled()) {
-            addRenderableWidget(Button.builder(Component.literal("Render Calibration"), button -> openRenderCalibration())
-                    .pos(centerX - 100, rowsTop + customMessages.length * 24 + 36)
-                    .size(200, 20)
-                    .build());
-        }
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
                 .pos(centerX - 100, buttonsTop)
                 .size(96, 20)
@@ -313,10 +306,6 @@ public class PidsConfigScreen extends PidsScrollableScreen {
 
     private void openPresetSelector() {
         minecraft.setScreen(new PidsPresetSelectScreen(pidsType, presetIdBox.getValue().trim(), this));
-    }
-
-    private void openRenderCalibration() {
-        minecraft.setScreen(new PidsRenderCalibrationScreen(pidsType, this));
     }
 
     private String getNearbyPlatformHint() {

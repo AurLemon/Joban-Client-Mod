@@ -135,7 +135,7 @@ export JCM_CLIENT_SMOKE_EXPECT_PIDS_RUNTIME_TEXT="${JCM_CLIENT_SMOKE_EXPECT_PIDS
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -DJCM_CLIENT_SMOKE_EXPECT_VEHICLE_SCRIPT_ID=${JCM_CLIENT_SMOKE_EXPECT_VEHICLE_SCRIPT_ID} -DJCM_CLIENT_SMOKE_EXPECT_VEHICLE_ID=${JCM_CLIENT_SMOKE_EXPECT_VEHICLE_ID} -DJCM_CLIENT_SMOKE_EXPECT_PIDS_RUNTIME_TEXT=${JCM_CLIENT_SMOKE_EXPECT_PIDS_RUNTIME_TEXT}"
 
 setsid xvfb-run -a timeout --signal=TERM --kill-after=20s "${TIMEOUT_SECONDS}s" \
-  bash ./gradlew :neoforge:runClient -Pminecraft_version=1.21.1 --no-daemon "${GRADLE_ARGS[@]}" &
+  bash ./gradlew :neoforge:runClient -PjcmClientSmoke -Pminecraft_version=1.21.1 --no-daemon "${GRADLE_ARGS[@]}" &
 CLIENT_WRAPPER_PID=$!
 
 require_client_alive

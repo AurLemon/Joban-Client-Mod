@@ -1,13 +1,11 @@
 package com.lx862.jcm.entrypoint;
 
 import com.lx862.jcm.mod.Constants;
-import com.lx862.jcm.mod.gametest.JCMGameTests;
 import com.lx862.jcm.mod.registry.JCMBlockEntities;
 import com.lx862.jcm.mod.registry.JCMBlocks;
 import com.lx862.jcm.mod.networking.NeoForgeNetworking;
 import com.lx862.jcm.mod.registry.JCMCreativeTabs;
 import com.lx862.jcm.mod.registry.JCMItems;
-import com.lx862.jcm.mod.server.JCMSmokeServerHooks;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -30,10 +28,6 @@ public final class MainNeoForge {
             com.lx862.jcm.mod.block.FareSaverBlock.clearServerState();
             com.lx862.jcm.mod.block.SubsidyMachineBlock.clearServerState();
         });
-        modEventBus.register(JCMGameTests.class);
-        NeoForge.EVENT_BUS.addListener(JCMSmokeServerHooks::onServerStarting);
-        NeoForge.EVENT_BUS.addListener(JCMSmokeServerHooks::onServerStarted);
-        NeoForge.EVENT_BUS.addListener(JCMSmokeServerHooks::onServerTickPost);
         LOGGER.info("{} NeoForge initialized", Constants.MOD_NAME);
     }
 }

@@ -45,8 +45,9 @@ if [[ -d "$SOURCE_NEOFORGE_LIBS_DIR" ]]; then
   rsync -a --checksum --delete "$SOURCE_NEOFORGE_LIBS_DIR"/ "$SANDBOX_NEOFORGE_LIBS_DIR"/
 fi
 
-if [[ -f "$SANDBOX_NEOFORGE_LIBS_DIR/JCM-neoforge-2.2.3+1.21.1.jar" ]]; then
-  JCM_JAR="$SANDBOX_NEOFORGE_LIBS_DIR/JCM-neoforge-2.2.3+1.21.1.jar" bash "$SANDBOX_DIR/tests/smoke/check-neoforge-jar-mixins.sh"
+JCM_VERSION="$(sed -n 's/^mod_version=//p' "$SOURCE_DIR/gradle.properties")"
+if [[ -f "$SANDBOX_NEOFORGE_LIBS_DIR/JCM-neoforge-${JCM_VERSION}+1.21.1.jar" ]]; then
+  JCM_JAR="$SANDBOX_NEOFORGE_LIBS_DIR/JCM-neoforge-${JCM_VERSION}+1.21.1.jar" bash "$SANDBOX_DIR/tests/smoke/check-neoforge-jar-mixins.sh"
 fi
 
 if [[ -f "$SERVER_JAR_SOURCE" ]]; then

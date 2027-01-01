@@ -17,6 +17,10 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+
+@EventBusSubscriber(modid = Constants.MOD_ID)
 public final class JCMSmokeServerHooks {
     private static final Logger LOGGER = LoggerFactory.getLogger(Constants.MOD_NAME);
 
@@ -27,18 +31,21 @@ public final class JCMSmokeServerHooks {
     private JCMSmokeServerHooks() {
     }
 
+    @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         networkSummaryLogged = false;
         nextVehicleStateLogTick = 0;
         nextPendingVehicleLogTick = 0;
     }
 
+    @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         networkSummaryLogged = false;
         nextVehicleStateLogTick = 0;
         nextPendingVehicleLogTick = 0;
     }
 
+    @SubscribeEvent
     public static void onServerTickPost(ServerTickEvent.Post event) {
         if (!smokeEnabled()) {
             return;

@@ -24,7 +24,7 @@ LOG_FILE="$SERVER_DIR/runtime-smoke-server.log"
 UNIVERSE_DIR="${UNIVERSE_DIR:-$RUNTIME_DIR/worlds/runtime-run-$$}"
 LEVEL_NAME="${LEVEL_NAME:-world-runtime-$$}"
 WORLD_ROOT_DIR="${WORLD_ROOT_DIR:-$RUNTIME_DIR/$LEVEL_NAME}"
-JCM_JAR="$SANDBOX_DIR/neoforge/build/libs/JCM-neoforge-2.2.3+1.21.1.jar"
+JCM_JAR="${JCM_JAR:-$ROOT_DIR/neoforge/build/smoke/JCM-server-smoke.jar}"
 MTR_JAR_SOURCE="${MTR_JAR_SOURCE:-$HOME/.gradle/caches/modules-2/files-2.1/maven.modrinth/minecraft-transit-railway/NEOFORGE-4.1.0-beta.2+1.21.1/3c25af1f04b5a9178bafa505ffc2fd265525e60d/minecraft-transit-railway-NEOFORGE-4.1.0-beta.2+1.21.1.jar}"
 TEST_X="${TEST_X:-40}"
 TEST_Y="${TEST_Y:-100}"
@@ -229,6 +229,9 @@ stop_server_gracefully() {
 }
 
 require_file "$JAVA_BIN"
+if [[ "$JCM_JAR" == "$ROOT_DIR/neoforge/build/smoke/JCM-server-smoke.jar" ]]; then
+  bash "$ROOT_DIR/gradlew" -p "$ROOT_DIR" :neoforge:smokeJar -Pminecraft_version=1.21.1
+fi
 require_file "$JCM_JAR"
 require_file "$MTR_JAR_SOURCE"
 bash "$ROOT_DIR/tests/smoke/check-neoforge-jar-mixins.sh"

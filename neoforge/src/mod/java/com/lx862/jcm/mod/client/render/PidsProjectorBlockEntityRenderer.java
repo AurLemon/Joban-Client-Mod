@@ -48,7 +48,7 @@ public final class PidsProjectorBlockEntityRenderer extends PidsBlockEntityRende
         var player = Minecraft.getInstance().player;
         if (player == null || !player.isHolding(org.mtr.registry.Items.BRUSH.get())) return;
 
-        // Match the actual projected corners, including the player's local calibration.
+        // Match the actual projected corners.
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         Vector3f origin = new Vector3f(0.5F);
         boolean showRays = entity.getRotateX() == 0 && entity.getRotateY() == 0 && entity.getRotateZ() == 0;
