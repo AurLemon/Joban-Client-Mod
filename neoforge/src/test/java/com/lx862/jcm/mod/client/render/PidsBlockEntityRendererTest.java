@@ -112,11 +112,12 @@ class PidsBlockEntityRendererTest {
     }
 
     @Test
-    void platformBadgeKeepsFullPlatformLabelLikeLegacyPresetRenderer() {
-        assertEquals("Platform 12", PidsPlatformBadgeFormatter.format("Platform 12"));
-        assertEquals("12A-East", PidsPlatformBadgeFormatter.format("12A-East"));
-        assertEquals("   ", PidsPlatformBadgeFormatter.format("   "));
-        assertEquals("?", PidsPlatformBadgeFormatter.format(""));
+    void platformBadgeSplitsTranslationsWithoutChangingSingleNames() {
+        assertArrayEquals(new String[] {"Platform 12"}, PidsRenderSupport.splitCycleValues("Platform 12"));
+        assertArrayEquals(new String[] {"12A-East"}, PidsRenderSupport.splitCycleValues("12A-East"));
+        assertArrayEquals(new String[] {"   "}, PidsRenderSupport.splitCycleValues("   "));
+        assertArrayEquals(new String[] {""}, PidsRenderSupport.splitCycleValues(""));
+        assertArrayEquals(new String[] {"HT", "01"}, PidsRenderSupport.splitCycleValues("HT|01"));
     }
 
     @Test

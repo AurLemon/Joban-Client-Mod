@@ -1,5 +1,7 @@
 package com.lx862.jcm.mod.client.render;
 
+import net.minecraft.network.chat.Component;
+
 final class PidsEtaFormatter {
     private PidsEtaFormatter() {
     }
@@ -31,16 +33,18 @@ final class PidsEtaFormatter {
         }
 
         boolean cjk = PidsTextLocaleSupport.isCjk(destinationDisplay);
-        if (etaMillis <= 60_000L) {
-            return cjk ? etaSeconds + " 秒" : etaSeconds + " sec";
+        boolean minutes = etaSeconds >= 60;
+        String key = minutes ? "gui.mtr.arrival_min" : "gui.mtr.arrival_sec";
+        long value = minutes ? etaSeconds / 60 : etaSeconds;
+        String unit = minutes ? (value == 1 ? "min" : "mins") : "sec";
+        if (cjk) {
+            key += "_cjk";
+            unit = minutes ? (PidsTextLocaleSupport.useSimplifiedChinese() ? "分钟" : "分鐘") : "秒";
         }
-
-        long etaMinutes = etaSeconds / 60L;
-        String minuteLabel = PidsTextLocaleSupport.useSimplifiedChinese() ? "分钟" : "分鐘";
-        if (etaMillis <= 120_000L) {
-            return cjk ? etaMinutes + " " + minuteLabel : etaMinutes + " min";
+        if (PidsTextLocaleSupport.getLanguageCode() == null) {
+            return value + " " + unit;
         }
-        return cjk ? etaMinutes + " " + minuteLabel : etaMinutes + " mins";
+        return Component.translatableWithFallback(key, "%s " + unit, value).getString();
     }
 
     static String formatCarForDestination(String destinationDisplay, int carCount) {

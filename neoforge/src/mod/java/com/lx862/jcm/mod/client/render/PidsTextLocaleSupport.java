@@ -21,7 +21,7 @@ final class PidsTextLocaleSupport {
         return "zh_cn".equalsIgnoreCase(languageCode) || "zh_sg".equalsIgnoreCase(languageCode);
     }
 
-    private static String getLanguageCode() {
+    static String getLanguageCode() {
         try {
             Class<?> minecraftClass = Class.forName("net.minecraft.client.Minecraft");
             Object minecraft = minecraftClass.getMethod("getInstance").invoke(null);

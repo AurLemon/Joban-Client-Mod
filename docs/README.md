@@ -16,6 +16,10 @@ JDK 21，NeoForge 1.21.1，编译基线为官方 MTR 4.1.0-beta.2。后续 Beta 
 bash gradlew -Pminecraft_version=1.21.1 setupFiles :neoforge:assemble
 ```
 
+## 未发布
+
+RV 顶栏仅按预设显示天气和时钟。站台圆标使用线路原色和白字，站台名按竖线分段轮播，`HT|01` 分别显示 `HT` 和 `01`。自定义消息中的站名、目的地和站台变量分别轮播，保留周围文字。1A 混合编组先选择语言，再轮播到站时间和车厢数。
+
 ## 2.2.3 Compat 3（2027-01-01）
 
 Minecraft 1.21.1 / NeoForge 21.1.234 / MTR 4.1.0。双端替换旧版，勿重复安装。

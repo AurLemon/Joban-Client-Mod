@@ -23,7 +23,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
 import org.mtr.core.operation.ArrivalResponse;
 import org.mtr.data.ArrivalsCacheClient;
@@ -151,7 +150,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         // foreground separation, never the panel or its footprint on the model.
         float depthScale = (float) Math.clamp((dx * dx + dy * dy + dz * dz) / 625.0, 1.0, 6.0);
         matrix.scale(1, 1, depthScale);
-        drawHeader(bufferSource, matrix, blockEntity, profile, targetPlatforms);
+        drawHeader(bufferSource, matrix, blockEntity, profile);
 
         boolean pids1a = isPids1a(profile);
         int visibleRowCount = pids1a ? Math.min(Pids1aRuntimeLogic.MAX_ROWS, customMessages.length) : customMessages.length;
@@ -170,7 +169,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
             String customMessage = rowIndex < customMessages.length ? PidsCustomMessageSupport.normalize(customMessages[rowIndex]) : "";
             ArrivalResponse arrival = hidden || arrivalIndex >= arrivals.size() ? null : arrivals.get(arrivalIndex);
 
-            renderRow(bufferSource, matrix, blockEntity, profile, targetPlatforms, rowY, rowHeight, customMessage, arrival, mixedCarLength);
+            renderRow(bufferSource, matrix, blockEntity, profile, rowY, rowHeight, customMessage, arrival, mixedCarLength);
             if (consumesArrival(profile, hidden, customMessage, arrival)) {
                 arrivalIndex++;
             }
@@ -183,7 +182,7 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
     protected void applyAdditionalTransforms(T blockEntity, PoseStack poseStack) {
     }
 
-    private void drawHeader(MultiBufferSource bufferSource, Matrix4f matrix, T blockEntity, LayoutProfile profile, LongArrayList targetPlatforms) {
+    private void drawHeader(MultiBufferSource bufferSource, Matrix4f matrix, T blockEntity, LayoutProfile profile) {
         if (profile.headerHeight <= 0 && !profile.showWeatherIcon && !profile.showClock) {
             return;
         }
@@ -198,25 +197,11 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         if (profile.showClock) {
             drawRightAligned(bufferSource, matrix, clock, displayWidth - 7, 1.5F, 0xFFFFFFFF);
         }
-        if (!profile.usesRvArtwork() || targetPlatforms.isEmpty()) {
-            return;
-        }
-        Platform platform = PidsPlatformResolver.resolvePlatform(targetPlatforms.getLong(0));
-        if (platform == null) {
-            return;
-        }
-        String station = cycleDisplayValues(blockEntity, platform.getStationName(), SWITCH_LANG_DURATION);
-        String number = targetPlatforms.size() == 1 && profile.showPlatformColumn && !blockEntity.platformNumberHidden()
-                ? platformLabel(blockEntity, platform.getName()) : "";
-        String title = station.isBlank() ? number : number.isBlank() ? station : station + " - " + number;
-        float left = profile.showWeatherIcon ? 18 : 7;
-        float available = displayWidth - left - 7 - (profile.showClock ? getTextWidth(clock) + 4 : 0);
-        drawOverflowText(bufferSource, matrix, title, left, 1.5F, available, PidsPresetCatalog.TextOverflowMode.STRETCH, 0xFFFFFFFF);
     }
 
     private void renderRow(
             MultiBufferSource bufferSource, Matrix4f matrix, T blockEntity, LayoutProfile profile,
-            LongArrayList targetPlatforms, float rowY, float rowHeight, String customMessage,
+            float rowY, float rowHeight, String customMessage,
             ArrivalResponse arrival, boolean mixedCarLength) {
         boolean pids1a = isPids1a(profile);
         float margin = pids1a ? PIDS_1A_SIDE_PADDING : 7.0F;
@@ -244,39 +229,20 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         float etaWidth = pids1a ? 30 : 22;
         float destinationWidth = width - (pids1a ? 32 : 30);
         if (platformShown) {
-            String label = platformLabel(blockEntity, getPlatformShortLabel(blockEntity, targetPlatforms, arrival));
-            int color = normalizeColor(arrival.getRouteColor(), 0xFF2C6FBB);
-            float badgeWidth = Math.clamp(getTextWidth(label) * 0.85F + 4, 10, 24);
-            float x = width - etaWidth - 5 - badgeWidth;
-            drawPlatformBadge(bufferSource, row, label, x, badgeWidth, color);
-            destinationWidth = x - 3;
+            String label = cycleDisplayValues(blockEntity, arrival.getPlatformName(), SWITCH_LANG_DURATION);
+            drawPlatformBadge(bufferSource, row, label, width - 40, arrival.getRouteColor());
+            destinationWidth = width - 44;
         }
         drawOverflowText(bufferSource, row, text, 0, 0, destinationWidth, profile.textOverflowMode, profile.textColor);
         String eta = getEtaDisplay(blockEntity, profile, arrival, display.text(), mixedCarLength);
         drawRightAlignedOverflow(bufferSource, row, eta, width, 0, etaWidth, PidsPresetCatalog.TextOverflowMode.STRETCH, profile.textColor);
     }
 
-    private void drawPlatformBadge(MultiBufferSource buffers, Matrix4f row, String label, float x, float width, int color) {
-        // Keep circular ends for long platform labels instead of stretching the entire icon.
-        VertexConsumer consumer = buffers.getBuffer(RenderType.text(PLATFORM_CIRCLE_TEXTURE));
-        if (width <= 10) {
-            drawBadgeSlice(consumer, row, x, x + 10, 0, 1, color);
-        } else {
-            drawBadgeSlice(consumer, row, x, x + 5, 0, 0.5F, color);
-            drawBadgeSlice(consumer, row, x + 5, x + width - 5, 0.5F, 0.5F, color);
-            drawBadgeSlice(consumer, row, x + width - 5, x + width, 0.5F, 1, color);
-        }
-        float scale = 0.85F;
-        Matrix4f text = new Matrix4f(row).translate(x + width / 2, (10 - font.lineHeight * scale) / 2, 0).scale(scale, scale, 1);
-        drawCentered(buffers, text, label, 0, 0, (width - 3) / scale, PidsPresetCatalog.TextOverflowMode.STRETCH, contrastTextColor(color));
-    }
-
-    private static void drawBadgeSlice(VertexConsumer consumer, Matrix4f matrix, float left, float right, float u0, float u1, int color) {
-        float r = colorRed(color), g = colorGreen(color), b = colorBlue(color);
-        addTexturedVertex(consumer, matrix, left, 10, ICON_DEPTH, u0, 1, r, g, b, 1);
-        addTexturedVertex(consumer, matrix, right, 10, ICON_DEPTH, u1, 1, r, g, b, 1);
-        addTexturedVertex(consumer, matrix, right, 0, ICON_DEPTH, u1, 0, r, g, b, 1);
-        addTexturedVertex(consumer, matrix, left, 0, ICON_DEPTH, u0, 0, r, g, b, 1);
+    private void drawPlatformBadge(MultiBufferSource buffers, Matrix4f row, String label, float x, int color) {
+        drawTexturedQuad(buffers, row, PLATFORM_CIRCLE_TEXTURE, x, 0, 10, 10,
+                colorRed(color), colorGreen(color), colorBlue(color), 1, ICON_DEPTH);
+        Matrix4f text = new Matrix4f(row).translate(x + 5, 2, 0).scale(0.85F, 0.85F, 1);
+        drawCentered(buffers, text, label, 0, 0, 8, PidsPresetCatalog.TextOverflowMode.SCALE, 0xFFFFFFFF);
     }
 
     private static boolean hasMixedCarLengths(ObjectArrayList<ArrivalResponse> arrivals) {
@@ -344,42 +310,6 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         return parseCustomMessageVariables(blockEntity, rowText, arrival);
     }
 
-    // A platform code such as HT|04 is a single identifier, not two translations.
-    private static final java.util.regex.Pattern PLATFORM_CODE =
-            java.util.regex.Pattern.compile("[A-Za-z]{1,5}[|][0-9]{1,4}[A-Za-z]?");
-
-    private static String platformLabel(PIDSBlockEntity blockEntity, String name) {
-        return name != null && PLATFORM_CODE.matcher(name).matches()
-                ? name : cycleDisplayValues(blockEntity, name, SWITCH_LANG_DURATION);
-    }
-
-    private static String getPlatformShortLabel(PIDSBlockEntity blockEntity, LongArrayList targetPlatforms, ArrivalResponse arrival) {
-        if (blockEntity.platformNumberHidden()) {
-            return "--";
-        }
-
-        String name = arrival.getPlatformName();
-        if (name != null && name.isEmpty()) {
-            name = null;
-        }
-        if (name == null) {
-            name = getPlatformName(blockEntity, targetPlatforms, arrival.getPlatformId());
-        }
-        return PidsPlatformBadgeFormatter.format(name);
-    }
-
-    private static String getPlatformName(PIDSBlockEntity blockEntity, LongArrayList targetPlatforms, long platformId) {
-        Platform platform = PidsPlatformResolver.resolvePlatform(platformId);
-        if (platform != null) {
-            return fallback(PidsPlatformResolver.getPlatformDisplayName(platform), "?");
-        }
-
-        if (platformId == 0L && (blockEntity.getPlatformIds().isEmpty() || !targetPlatforms.isEmpty())) {
-            return "AUTO";
-        }
-        return "?";
-    }
-
     private static String getEtaDisplay(PIDSBlockEntity blockEntity, LayoutProfile profile, ArrivalResponse arrival, String destinationDisplay, boolean mixedCarLength) {
         if (!isPids1a(profile)) {
             long etaMillis = ArrivalTimeSupport.remainingMillis(
@@ -394,12 +324,12 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                 arrival.getArrival(),
                 ArrivalsCacheClient.INSTANCE.getMillisOffset(),
                 System.currentTimeMillis());
+        String eta = cycleDisplayValues(blockEntity, etaCycle, SWITCH_LANG_DURATION);
         if (!mixedCarLength) {
-            return cycleDisplayValues(blockEntity, etaCycle, 60L);
+            return eta;
         }
-
-        String combinedCycle = etaCycle + "|" + Pids1aRuntimeLogic.getCarCycle(arrival.getCarCount());
-        return cycleDisplayValues(blockEntity, combinedCycle, 120L);
+        String cars = cycleDisplayValues(blockEntity, Pids1aRuntimeLogic.getCarCycle(arrival.getCarCount()), SWITCH_LANG_DURATION);
+        return cycleDisplayValues(blockEntity, eta + "|" + cars, 120L);
     }
 
     private static long getCycleDuration(LayoutProfile profile) {
@@ -602,25 +532,6 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
         return Component.literal(text).setStyle(Style.EMPTY.withFont(activeFont));
     }
 
-    private static int normalizeColor(int routeColor, int fallbackColor) {
-        if ((routeColor & 0xFFFFFF) == 0) {
-            return fallbackColor;
-        }
-        return 0xFF000000 | routeColor;
-    }
-
-    private static int contrastTextColor(int backgroundColor) {
-        int red = (backgroundColor >> 16) & 0xFF;
-        int green = (backgroundColor >> 8) & 0xFF;
-        int blue = backgroundColor & 0xFF;
-        int luminance = (red * 299 + green * 587 + blue * 114) / 1000;
-        return luminance >= 140 ? 0xFF101010 : 0xFFF7F7F7;
-    }
-
-    private static String fallback(String value, String fallback) {
-        return PidsRenderSupport.fallback(value, fallback);
-    }
-
     private static String parseCustomMessageVariables(PIDSBlockEntity blockEntity, String text, ArrivalResponse arrival) {
         if (blockEntity.getLevel() == null || text.isEmpty()) {
             return text;
@@ -638,7 +549,8 @@ public class PidsBlockEntityRenderer<T extends PIDSBlockEntity> implements Block
                 blockEntity.getLevel().isThundering(),
                 blockEntity.getLevel().players().size(),
                 VehicleRuntimeBridge.getStates(),
-                arrival);
+                arrival,
+                name -> cycleDisplayValues(blockEntity, name, SWITCH_LANG_DURATION));
     }
 
     private record LayoutProfile(

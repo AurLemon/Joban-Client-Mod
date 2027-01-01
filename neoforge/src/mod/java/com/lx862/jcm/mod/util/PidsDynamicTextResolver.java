@@ -2,6 +2,7 @@ package com.lx862.jcm.mod.util;
 
 import com.lx862.jcm.mod.scripting.vehicle.VehicleMtrDataRegistry;
 import com.lx862.jcm.mod.scripting.vehicle.VehicleRuntimeBridge;
+import java.util.function.UnaryOperator;
 import java.util.Locale;
 import org.mtr.client.MinecraftClientData;
 import org.mtr.core.data.Platform;
@@ -33,6 +34,20 @@ public final class PidsDynamicTextResolver {
             int worldPlayerCount,
             VehicleRuntimeBridge.VehicleRuntimeState nearestVehicle,
             ArrivalResponse arrival) {
+        return resolve(text, timeString, worldDay, weatherString, timePeriod, weatherChinString, worldPlayerCount, nearestVehicle, arrival, UnaryOperator.identity());
+    }
+
+    public static String resolve(
+            String text,
+            String timeString,
+            int worldDay,
+            String weatherString,
+            String timePeriod,
+            String weatherChinString,
+            int worldPlayerCount,
+            VehicleRuntimeBridge.VehicleRuntimeState nearestVehicle,
+            ArrivalResponse arrival,
+            UnaryOperator<String> displayName) {
         Platform arrivalPlatform = resolveArrivalPlatform(arrival);
         String vehicleRouteId = nearestVehicle == null ? fallbackArrivalRouteId(arrival) : Long.toString(nearestVehicle.thisRouteId());
         String vehicleSidingId = nearestVehicle == null ? "" : Long.toString(nearestVehicle.sidingId());
@@ -129,15 +144,15 @@ public final class PidsDynamicTextResolver {
                 .replace("{vehicle_right_door_open}", vehicleRightDoorOpen)
                 .replace("{vehicle_first_car_rail_progress}", vehicleFirstCarRailProgress)
                 .replace("{vehicle_last_car_rail_progress}", vehicleLastCarRailProgress)
-                .replace("{vehicle_destination}", vehicleDestination)
-                .replace("{vehicle_destination_station}", vehicleDestinationStation)
-                .replace("{vehicle_station}", vehicleStation)
-                .replace("{vehicle_next_platform}", vehicleNextPlatform)
+                .replace("{vehicle_destination}", displayName.apply(vehicleDestination))
+                .replace("{vehicle_destination_station}", displayName.apply(vehicleDestinationStation))
+                .replace("{vehicle_station}", displayName.apply(vehicleStation))
+                .replace("{vehicle_next_platform}", displayName.apply(vehicleNextPlatform))
                 .replace("{vehicle_turnback_platform}", vehicleTurnbackPlatform)
                 .replace("{vehicle_reverse_at_platform}", vehicleReverseAtPlatform)
                 .replace("{vehicle_round_up_route_id}", vehicleRoundUpRouteId)
                 .replace("{vehicle_round_up_platform_id}", vehicleRoundUpPlatformId)
-                .replace("{vehicle_round_up_station}", vehicleRoundUpStation)
+                .replace("{vehicle_round_up_station}", displayName.apply(vehicleRoundUpStation))
                 .replace("{vehicle_route_interchange_count}", vehicleRouteInterchangeCount)
                 .replace("{vehicle_connecting_interchange_count}", vehicleConnectingInterchangeCount);
     }

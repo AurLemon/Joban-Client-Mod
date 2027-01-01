@@ -3,6 +3,7 @@ package com.lx862.jcm.mod.scripting.vehicle;
 import com.lx862.jcm.mod.util.PidsDynamicTextResolver;
 import com.lx862.jcm.mod.util.PidsPlatformResolver;
 import com.lx862.jcm.mod.util.PidsVehicleSelector;
+import java.util.function.UnaryOperator;
 import java.util.Collection;
 import org.mtr.core.data.Position;
 import org.mtr.core.operation.ArrivalResponse;
@@ -35,6 +36,20 @@ public final class PidsRuntimeTextResolver {
             int playerCount,
             Collection<VehicleRuntimeBridge.VehicleRuntimeState> runtimeStates,
             ArrivalResponse arrival) {
+        return resolve(text, anchorPosition, configuredPlatformIds, dayTime, raining, thundering, playerCount, runtimeStates, arrival, UnaryOperator.identity());
+    }
+
+    public static String resolve(
+            String text,
+            Position anchorPosition,
+            LongAVLTreeSet configuredPlatformIds,
+            long dayTime,
+            boolean raining,
+            boolean thundering,
+            int playerCount,
+            Collection<VehicleRuntimeBridge.VehicleRuntimeState> runtimeStates,
+            ArrivalResponse arrival,
+            UnaryOperator<String> displayName) {
         if (text.isEmpty()) {
             return text;
         }
@@ -58,6 +73,7 @@ public final class PidsRuntimeTextResolver {
                 weatherChinString,
                 playerCount,
                 nearestVehicle,
-                arrival);
+                arrival,
+                displayName);
     }
 }
