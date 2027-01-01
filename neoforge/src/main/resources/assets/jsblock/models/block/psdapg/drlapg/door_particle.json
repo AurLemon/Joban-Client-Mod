@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "jsblock:block/psdapg/drlapg/apg_door_bottom_left"
+  },
+  "elements": []
+}

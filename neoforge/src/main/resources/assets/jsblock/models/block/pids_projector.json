@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "jsblock:block/transparent"
+    "particle": "jsblock:item/pids_projector"
   },
   "elements": []
 }

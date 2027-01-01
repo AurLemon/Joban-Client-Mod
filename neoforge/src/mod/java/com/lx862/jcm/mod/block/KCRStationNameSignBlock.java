@@ -75,7 +75,7 @@ public final class KCRStationNameSignBlock extends BaseEntityBlock implements En
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return IBlock.getVoxelShapeByDirection(-7, 2, 5.5, 23, 16, 10.5, IBlock.getStatePropertySafe(state, FACING));
+        return IBlock.getVoxelShapeByDirection(-9, 2, 5.5, 25, 16, 10.5, IBlock.getStatePropertySafe(state, FACING));
     }
 
     @Override

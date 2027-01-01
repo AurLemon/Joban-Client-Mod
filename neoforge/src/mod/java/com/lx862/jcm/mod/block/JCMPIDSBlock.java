@@ -76,8 +76,10 @@ public abstract class JCMPIDSBlock extends BaseEntityBlock implements EntityBloc
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         // In survival, neighbor updates remove the other parts and the loot table selects the owner.
-        if (player.isCreative() && !level.isClientSide() && hasSecondBlock()) {
-            BlockPos otherPos = pos.relative(state.getValue(FACING));
+        Direction facing = state.getValue(FACING);
+        if (player.isCreative() && !level.isClientSide() && hasSecondBlock()
+                && (facing == Direction.SOUTH || facing == Direction.WEST)) {
+            BlockPos otherPos = pos.relative(facing);
             BlockState otherState = level.getBlockState(otherPos);
             if (otherState.is(this) && otherState.getValue(FACING) == state.getValue(FACING).getOpposite()) {
                 level.setBlock(otherPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),

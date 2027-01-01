@@ -179,20 +179,14 @@ public final class FareSaverBlock extends BaseEntityBlock implements EntityBlock
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
         // In survival, neighbor updates remove the other parts and the loot table selects the owner.
-        if (player.isCreative() && !level.isClientSide()) {
-            BlockPos basePos = switch (state.getValue(THIRD)) {
-                case LOWER -> pos;
-                case MIDDLE -> pos.below();
-                case UPPER -> pos.below(2);
-            };
-            for (int i = 0; i < 3; i++) {
-                BlockPos targetPos = basePos.above(i);
-                BlockState target = level.getBlockState(targetPos);
-                if (!targetPos.equals(pos) && target.is(this) && target.getValue(THIRD).ordinal() == i
-                        && target.getValue(FACING) == state.getValue(FACING)) {
-                    level.setBlock(targetPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+        // Only the lower segment owns loot. Let the game remove a clicked owner.
+        if (!level.isClientSide() && player.isCreative() && state.getValue(THIRD) != ThirdPart.LOWER) {
+            BlockPos base = pos.below(state.getValue(THIRD).ordinal());
+            BlockState lower = level.getBlockState(base);
+            if (lower.is(this) && lower.getValue(THIRD) == ThirdPart.LOWER
+                    && lower.getValue(FACING) == state.getValue(FACING)) {
+                level.setBlock(base, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
                         Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
-                }
             }
         }
         return super.playerWillDestroy(level, pos, state, player);

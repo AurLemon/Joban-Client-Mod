@@ -3,7 +3,8 @@ package com.lx862.jcm.mod.block;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -19,7 +20,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.util.RandomSource;
-import org.joml.Vector3f;
 
 public final class LightBlock extends Block {
     public static final IntegerProperty LIGHT_LEVEL = IntegerProperty.create("level", 0, 15);
@@ -61,17 +61,18 @@ public final class LightBlock extends Block {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        boolean nearbyHoldingPlayer = level.players().stream()
-                .anyMatch(player -> player.isHolding(asItem()) && player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= 64.0D);
-        if (!nearbyHoldingPlayer) {
+        showMarkerWhenHeld(state, level, pos);
+    }
+
+    static void showMarkerWhenHeld(BlockState state, Level level, BlockPos pos) {
+        for (Player player : level.players()) {
+            if (!player.isLocalPlayer()) continue;
+            if (player.isHolding(state.getBlock().asItem())) {
+                level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK_MARKER, state),
+                        pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0, 0, 0);
+            }
             return;
         }
-
-        double x = pos.getX() + 0.2D + random.nextDouble() * 0.6D;
-        double y = pos.getY() + 0.2D + random.nextDouble() * 0.6D;
-        double z = pos.getZ() + 0.2D + random.nextDouble() * 0.6D;
-        float brightness = 0.35F + state.getValue(LIGHT_LEVEL) / 30.0F;
-        level.addParticle(new DustParticleOptions(new Vector3f(1.0F, 0.92F, 0.55F), brightness), x, y, z, 0.0D, 0.0D, 0.0D);
     }
 
     @Override

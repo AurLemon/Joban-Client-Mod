@@ -2,6 +2,7 @@
 	"render_type": "minecraft:cutout",
 	"credit": "DoJ 2022",
 	"textures": {
+		"particle": "#fronttop",
 		"fronttop": "jsblock:block/psdapg/drlapg/apg_glass_single_top",
 		"sidetop": "jsblock:block/psdapg/drlapg/psd_side_light"
 	},

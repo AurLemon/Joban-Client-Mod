@@ -681,10 +681,11 @@ public final class JCMBlocks {
 
         @Override
         public BlockState playerWillDestroy(Level level, net.minecraft.core.BlockPos pos, BlockState state, Player player) {
-            if (!level.isClientSide() && player.isCreative()) {
-                net.minecraft.core.BlockPos otherPos = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
-                        ? pos.above()
-                        : pos.below();
+            // Removing a non-owner first can destroy the lower half through
+            // updateShape, which does not inherit UPDATE_SUPPRESS_DROPS.
+            if (!level.isClientSide() && player.isCreative()
+                    && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
+                BlockPos otherPos = pos.below();
                 BlockState other = level.getBlockState(otherPos);
                 if (other.is(this) && other.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) != state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)
                         && other.getValue(BlockStateProperties.HORIZONTAL_FACING) == state.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
@@ -1065,16 +1066,14 @@ public final class JCMBlocks {
 
         @Override
         public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-            if (!level.isClientSide() && player.isCreative()) {
+            // Only the lower segment owns loot. Let the game remove a clicked owner.
+            if (!level.isClientSide() && player.isCreative() && state.getValue(THIRD) != ThirdPart.LOWER) {
                 BlockPos base = pos.below(state.getValue(THIRD).ordinal());
-                for (ThirdPart part : ThirdPart.values()) {
-                    BlockPos otherPos = base.above(part.ordinal());
-                    BlockState other = level.getBlockState(otherPos);
-                    if (!otherPos.equals(pos) && other.is(this) && other.getValue(THIRD) == part
-                            && other.getValue(FacingBlock.FACING) == state.getValue(FacingBlock.FACING)) {
-                        level.setBlock(otherPos, Blocks.AIR.defaultBlockState(),
-                                Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
-                    }
+                BlockState lower = level.getBlockState(base);
+                if (lower.is(this) && lower.getValue(THIRD) == ThirdPart.LOWER
+                        && lower.getValue(FacingBlock.FACING) == state.getValue(FacingBlock.FACING)) {
+                    level.setBlock(base, Blocks.AIR.defaultBlockState(),
+                            Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
                 }
             }
             return super.playerWillDestroy(level, pos, state, player);

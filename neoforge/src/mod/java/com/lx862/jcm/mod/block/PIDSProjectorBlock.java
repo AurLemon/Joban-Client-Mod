@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -59,6 +60,11 @@ public final class PIDSProjectorBlock extends BaseEntityBlock implements EntityB
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         return simpleCodec(PIDSProjectorBlock::new);
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        LightBlock.showMarkerWhenHeld(state, level, pos);
     }
 
     @Override

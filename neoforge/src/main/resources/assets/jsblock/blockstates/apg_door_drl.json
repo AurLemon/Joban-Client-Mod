@@ -1,7 +1,7 @@
 {
 	"variants": {
 		"": {
-			"model": "jsblock:block/empty"
+			"model": "jsblock:block/psdapg/drlapg/door_particle"
 		}
 	}
 }

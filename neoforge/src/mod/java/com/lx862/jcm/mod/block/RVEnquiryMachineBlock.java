@@ -75,8 +75,8 @@ public final class RVEnquiryMachineBlock extends HorizontalDirectionalBlock impl
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         // In survival, neighbor updates remove the other parts and the loot table selects the owner.
-        if (player.isCreative() && !level.isClientSide()) {
-            BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
+        if (player.isCreative() && !level.isClientSide() && state.getValue(HALF) == DoubleBlockHalf.UPPER) {
+            BlockPos otherPos = pos.below();
             BlockState otherState = level.getBlockState(otherPos);
             if (matchesPartner(state, otherState)) {
                 level.setBlock(otherPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
