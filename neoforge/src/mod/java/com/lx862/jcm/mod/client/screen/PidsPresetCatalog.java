@@ -21,6 +21,14 @@ public final class PidsPresetCatalog {
         return getPresets().stream().filter(preset -> preset.isAllowedFor(pidsType)).toList();
     }
 
+    public static List<PresetDefinition> getBuiltInPresets(String pidsType) {
+        return getAllowedPresets(pidsType).stream().filter(PresetDefinition::builtin).toList();
+    }
+
+    public static List<PresetDefinition> getCustomPresets(String pidsType) {
+        return getAllowedPresets(pidsType).stream().filter(preset -> !preset.builtin()).toList();
+    }
+
     public static List<PresetDefinition> getSupportedAllowedPresets(String pidsType) {
         return getAllowedPresets(pidsType).stream().filter(PresetDefinition::isSupportedInMvp).toList();
     }
@@ -120,7 +128,8 @@ public final class PidsPresetCatalog {
                 metadata.textColor(),
                 metadata.background() == null ? null : ResourceLocation.parse(metadata.background()),
                 metadata.thumbnail() == null ? null : ResourceLocation.parse(metadata.thumbnail()),
-                metadata.hiddenRows());
+                metadata.hiddenRows(),
+                metadata.builtin());
     }
 
     public record PresetDefinition(
@@ -140,7 +149,8 @@ public final class PidsPresetCatalog {
             int textColor,
             ResourceLocation background,
             ResourceLocation thumbnail,
-            boolean[] hiddenRows) {
+            boolean[] hiddenRows,
+            boolean builtin) {
         public PresetDefinition {
             blacklist = List.copyOf(blacklist);
             scriptFiles = List.copyOf(scriptFiles);

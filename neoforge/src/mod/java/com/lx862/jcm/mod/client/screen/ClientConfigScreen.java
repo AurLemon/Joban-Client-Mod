@@ -17,7 +17,7 @@ public final class ClientConfigScreen extends Screen {
     private boolean failed;
 
     public ClientConfigScreen(Screen parent) {
-        super(Component.literal("Joban Client Mod"));
+        super(Component.translatable("gui.jsblock.brand"));
         this.parent = parent;
     }
 
@@ -42,7 +42,7 @@ public final class ClientConfigScreen extends Screen {
                 org.slf4j.LoggerFactory.getLogger(ClientConfigScreen.class).error("Cannot save JCM settings", exception);
             }
         }).bounds(width / 2 - 145, y + 180, 142, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
+        addRenderableWidget(Button.builder(Component.translatable("gui.jsblock.config.discard"), button -> onClose())
                 .bounds(width / 2 + 3, y + 180, 142, 20).build());
     }
 

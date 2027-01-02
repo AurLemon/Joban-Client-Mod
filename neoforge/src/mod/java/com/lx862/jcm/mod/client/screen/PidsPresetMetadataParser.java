@@ -98,7 +98,9 @@ public final class PidsPresetMetadataParser {
             }
         }
 
-        return new PidsPresetMetadata(id, name, blacklist, showClock, showWeather, topPadding, hidePlatform, scripted, scriptFiles, scriptTexts, textOverflowMode, font, textColor, background, thumbnail, hiddenRows);
+        boolean builtin = presetObject.has("builtin") && presetObject.get("builtin").getAsBoolean();
+
+        return new PidsPresetMetadata(id, name, blacklist, showClock, showWeather, topPadding, hidePlatform, scripted, scriptFiles, scriptTexts, textOverflowMode, font, textColor, background, thumbnail, hiddenRows, builtin);
     }
 
     private static boolean hasScriptFiles(JsonObject presetObject) {

@@ -18,7 +18,8 @@ public record PidsPresetMetadata(
         int textColor,
         String background,
         String thumbnail,
-        boolean[] hiddenRows) {
+        boolean[] hiddenRows,
+        boolean builtin) {
     public PidsPresetMetadata {
         blacklist = List.copyOf(blacklist);
         scriptFiles = List.copyOf(scriptFiles);

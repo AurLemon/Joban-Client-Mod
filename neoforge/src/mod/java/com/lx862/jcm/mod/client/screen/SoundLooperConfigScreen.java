@@ -3,39 +3,42 @@ package com.lx862.jcm.mod.client.screen;
 import com.lx862.jcm.mod.blockentity.SoundLooperBlockEntity;
 import com.lx862.jcm.mod.networking.NeoForgeNetworking;
 import com.lx862.jcm.mod.networking.payload.SoundLooperSavePayload;
-import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
+import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-public final class SoundLooperConfigScreen extends Screen {
-    private final BlockPos blockPos;
+public final class SoundLooperConfigScreen extends BlockConfigListScreen {
     private final BlockPos initialCorner1;
     private final BlockPos initialCorner2;
-    private final String initialSoundId;
-    private final int initialSoundCategory;
-    private final int initialRepeatTick;
-    private final float initialVolume;
-    private final boolean initialNeedRedstone;
-    private final boolean initialLimitRange;
 
-    private EditBox soundIdBox;
-    private EditBox repeatTickBox;
-    private EditBox volumeBox;
-    private EditBox corner1Box;
-    private EditBox corner2Box;
-    private Checkbox needRedstoneCheckbox;
-    private Checkbox limitRangeCheckbox;
-    private Button categoryButton;
-    private Button saveButton;
+    private String soundIdText;
     private int soundCategory;
-    private boolean lastLimitRangeSelected;
+    private String repeatTickText;
+    private String volumeText;
+    private boolean needRedstone;
+    private boolean limitRange;
+    private String corner1XText;
+    private String corner1YText;
+    private String corner1ZText;
+    private String corner2XText;
+    private String corner2YText;
+    private String corner2ZText;
+
+    private Button categoryButton;
+    private EditBox soundIdBox;
+    private EditBox volumeBox;
+    private EditBox repeatTickBox;
+    private EditBox corner1XBox;
+    private EditBox corner1YBox;
+    private EditBox corner1ZBox;
+    private EditBox corner2XBox;
+    private EditBox corner2YBox;
+    private EditBox corner2ZBox;
 
     public SoundLooperConfigScreen(
             BlockPos blockPos,
@@ -47,189 +50,220 @@ public final class SoundLooperConfigScreen extends Screen {
             float volume,
             boolean needRedstone,
             boolean limitRange) {
-        super(Component.translatable("block.jsblock.sound_looper"));
-        this.blockPos = blockPos;
+        super(Component.translatable("block.jsblock.sound_looper"), blockPos);
         this.initialCorner1 = corner1;
         this.initialCorner2 = corner2;
-        this.initialSoundId = soundId;
-        this.initialSoundCategory = soundCategory;
-        this.initialRepeatTick = repeatTick;
-        this.initialVolume = volume;
-        this.initialNeedRedstone = needRedstone;
-        this.initialLimitRange = limitRange;
+        this.soundIdText = soundId == null ? "" : soundId;
         this.soundCategory = Math.floorMod(soundCategory, SoundLooperBlockEntity.SOURCE_LIST.length);
-        this.lastLimitRangeSelected = limitRange;
+        this.repeatTickText = String.valueOf(repeatTick);
+        this.volumeText = String.valueOf(Math.round(volume * 100));
+        this.needRedstone = needRedstone;
+        this.limitRange = limitRange;
+        this.corner1XText = String.valueOf(corner1.getX());
+        this.corner1YText = String.valueOf(corner1.getY());
+        this.corner1ZText = String.valueOf(corner1.getZ());
+        this.corner2XText = String.valueOf(corner2.getX());
+        this.corner2YText = String.valueOf(corner2.getY());
+        this.corner2ZText = String.valueOf(corner2.getZ());
     }
 
     @Override
-    protected void init() {
-        int centerX = width / 2;
-        int left = centerX - 100;
-        int top = height / 2 - 96;
-
-        soundIdBox = addEditBox(left, top, 200, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_id"), initialSoundId);
-        repeatTickBox = addEditBox(left, top + 32, 96, Component.translatable("gui.jsblock.sound_looper.listview.title.repeat_tick"), String.valueOf(initialRepeatTick));
-        volumeBox = addEditBox(left + 104, top + 32, 96, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_volume"), String.valueOf(Math.round(initialVolume * 100)));
-
+    protected void addConfigEntries() {
         categoryButton = addRenderableWidget(Button.builder(getSoundCategoryLabel(), button -> cycleSoundCategory())
-                .pos(left, top + 64)
-                .size(200, 20)
+                .size(60, 20)
                 .build());
 
-        needRedstoneCheckbox = addRenderableWidget(Checkbox.builder(Component.translatable("gui.jsblock.sound_looper.listview.title.need_redstone"), font)
-                .pos(left, top + 86)
-                .selected(initialNeedRedstone)
+        Component soundIdLabel = Component.translatable("gui.jsblock.sound_looper.listview.title.sound_id");
+        soundIdBox = new EditBox(font, 0, 0, 120, 20, soundIdLabel);
+        soundIdBox.setMaxLength(Math.max(100, soundIdText.length()));
+        soundIdBox.setHint(Component.literal("mtr:ticket_barrier"));
+        soundIdBox.setValue(soundIdText);
+        soundIdBox.setResponder(value -> {
+            soundIdText = value;
+            updateSaveButtonState();
+        });
+        addRenderableWidget(soundIdBox);
+
+        volumeBox = createNumericBox(60, volumeText, value -> volumeText = value);
+        repeatTickBox = createNumericBox(60, repeatTickText, value -> repeatTickText = value);
+
+        Checkbox needRedstoneCheckbox = addRenderableWidget(Checkbox.builder(Component.empty(), font)
+                .selected(needRedstone)
+                .onValueChange((cb, selected) -> needRedstone = selected)
                 .build());
 
-        limitRangeCheckbox = addRenderableWidget(Checkbox.builder(Component.translatable("gui.jsblock.sound_looper.listview.title.limit_range"), font)
-                .pos(left, top + 106)
-                .selected(initialLimitRange)
+        Checkbox limitRangeCheckbox = addRenderableWidget(Checkbox.builder(Component.empty(), font)
+                .selected(limitRange)
+                .onValueChange((cb, selected) -> {
+                    limitRange = selected;
+                    updateRangeInputs();
+                })
                 .build());
 
-        corner1Box = addEditBox(left, top + 138, 200, Component.translatable("gui.jsblock.sound_looper.listview.title.pos1"), formatBlockPos(initialCorner1));
-        corner2Box = addEditBox(left, top + 170, 200, Component.translatable("gui.jsblock.sound_looper.listview.title.pos2"), formatBlockPos(initialCorner2));
+        corner1XBox = createNumericBox(44, corner1XText, value -> corner1XText = value);
+        corner1YBox = createNumericBox(44, corner1YText, value -> corner1YText = value);
+        corner1ZBox = createNumericBox(44, corner1ZText, value -> corner1ZText = value);
 
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
-                .pos(left, top + 192)
-                .size(96, 20)
-                .build());
+        corner2XBox = createNumericBox(44, corner2XText, value -> corner2XText = value);
+        corner2YBox = createNumericBox(44, corner2YText, value -> corner2YText = value);
+        corner2ZBox = createNumericBox(44, corner2ZText, value -> corner2ZText = value);
 
-        saveButton = addRenderableWidget(Button.builder(Component.translatable("gui.jsblock.block_config.save"), button -> save())
-                .pos(left + 104, top + 192)
-                .size(96, 20)
-                .build());
+        listView.addEntry(Component.translatable("gui.jsblock.sound_looper.listview.title.sound_category"), categoryButton);
+        listView.addEntry(soundIdLabel, soundIdBox);
+        listView.addEntry(Component.translatable("gui.jsblock.sound_looper.listview.title.sound_volume"), volumeBox);
+        listView.addEntry(Component.translatable("gui.jsblock.sound_looper.listview.title.repeat_tick"), repeatTickBox);
+        listView.addEntry(Component.translatable("gui.jsblock.sound_looper.listview.title.need_redstone"), needRedstoneCheckbox);
+        listView.addEntry(Component.translatable("gui.jsblock.sound_looper.listview.title.limit_range"), limitRangeCheckbox);
+        listView.addEntryGroup(
+                Component.translatable("gui.jsblock.sound_looper.listview.title.pos1"),
+                List.of(corner1XBox, corner1YBox, corner1ZBox),
+                4);
+        listView.addEntryGroup(
+                Component.translatable("gui.jsblock.sound_looper.listview.title.pos2"),
+                List.of(corner2XBox, corner2YBox, corner2ZBox),
+                4);
 
-        setInitialFocus(soundIdBox);
         updateRangeInputs();
-        updateSaveButtonState();
+        setInitialFocus(soundIdBox);
     }
 
-    @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        if (limitRangeCheckbox.selected() != lastLimitRangeSelected) {
-            lastLimitRangeSelected = limitRangeCheckbox.selected();
-            updateRangeInputs();
-        }
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-
-        int centerX = width / 2;
-        int left = centerX - 100;
-        int top = height / 2 - 96;
-        guiGraphics.drawCenteredString(font, title, centerX, top - 22, 0xFFFFFF);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_id"), left, top - 11, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.repeat_tick"), left, top + 21, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_volume"), left + 104, top + 21, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.sound_category"), left, top + 53, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.pos1"), left, top + 127, 0xA0A0A0, false);
-        guiGraphics.drawString(font, Component.translatable("gui.jsblock.sound_looper.listview.title.pos2"), left, top + 159, 0xA0A0A0, false);
-    }
-
-    private EditBox addEditBox(int x, int y, int width, Component message, String value) {
-        EditBox editBox = new EditBox(font, x, y, width, 20, message);
-        // Vanilla defaults to 32 characters. Preserve longer IDs loaded from existing worlds.
-        editBox.setMaxLength(Math.max(100, value.length()));
-        editBox.setValue(value);
-        editBox.setResponder(ignored -> updateSaveButtonState());
-        addRenderableWidget(editBox);
-        return editBox;
+    private EditBox createNumericBox(int width, String value, Consumer<String> onChange) {
+        EditBox box = new EditBox(font, 0, 0, width, 20, Component.empty());
+        box.setMaxLength(16);
+        box.setValue(value);
+        box.setResponder(next -> {
+            onChange.accept(next);
+            updateSaveButtonState();
+        });
+        addRenderableWidget(box);
+        return box;
     }
 
     private void cycleSoundCategory() {
         soundCategory = (soundCategory + 1) % SoundLooperBlockEntity.SOURCE_LIST.length;
-        categoryButton.setMessage(getSoundCategoryLabel());
+        if (categoryButton != null) {
+            categoryButton.setMessage(getSoundCategoryLabel());
+        }
     }
 
     private Component getSoundCategoryLabel() {
-        return Component.literal(SoundLooperBlockEntity.SOURCE_LIST[soundCategory].getName().toUpperCase(Locale.ROOT));
+        String categoryName = SoundLooperBlockEntity.SOURCE_LIST[soundCategory].getName();
+        return Component.translatableWithFallback("soundCategory." + categoryName, categoryName);
     }
 
     private void updateRangeInputs() {
-        boolean enabled = limitRangeCheckbox.selected();
-        corner1Box.active = enabled;
-        corner1Box.setEditable(enabled);
-        corner2Box.active = enabled;
-        corner2Box.setEditable(enabled);
+        for (EditBox box : List.of(corner1XBox, corner1YBox, corner1ZBox, corner2XBox, corner2YBox, corner2ZBox)) {
+            if (box != null) {
+                box.active = limitRange;
+                box.setEditable(limitRange);
+            }
+        }
         updateSaveButtonState();
     }
 
-    private void updateSaveButtonState() {
-        String soundId = soundIdBox.getValue().trim();
-        boolean valid = !soundId.isEmpty() && ResourceLocation.tryParse(soundId) != null
-                && parsePositiveInt(repeatTickBox.getValue()) != null
-                && parsePositiveFloat(volumeBox.getValue()) != null;
+    @Override
+    protected boolean canSave() {
+        String soundId = soundIdText == null ? "" : soundIdText.trim();
+        boolean soundValid = !soundId.isEmpty() && ResourceLocation.tryParse(soundId) != null;
+        boolean repeatValid = parsePositiveInt(repeatTickText) != null;
+        boolean volumeValid = parsePositiveFloat(volumeText) != null;
 
-        if (valid && limitRangeCheckbox.selected()) {
-            valid = parseBlockPos(corner1Box.getValue()) != null && parseBlockPos(corner2Box.getValue()) != null;
+        if (soundIdBox != null) {
+            soundIdBox.setTextColor(soundValid ? 0xE0E0E0 : 0xFF7777);
+        }
+        if (repeatTickBox != null) {
+            repeatTickBox.setTextColor(repeatValid ? 0xE0E0E0 : 0xFF7777);
+        }
+        if (volumeBox != null) {
+            volumeBox.setTextColor(volumeValid ? 0xE0E0E0 : 0xFF7777);
         }
 
-        if (saveButton != null) {
-            saveButton.active = valid;
+        boolean coordsValid = true;
+        if (limitRange) {
+            coordsValid &= validateCoordBox(corner1XBox, corner1XText);
+            coordsValid &= validateCoordBox(corner1YBox, corner1YText);
+            coordsValid &= validateCoordBox(corner1ZBox, corner1ZText);
+            coordsValid &= validateCoordBox(corner2XBox, corner2XText);
+            coordsValid &= validateCoordBox(corner2YBox, corner2YText);
+            coordsValid &= validateCoordBox(corner2ZBox, corner2ZText);
+        } else {
+            for (EditBox box : List.of(corner1XBox, corner1YBox, corner1ZBox, corner2XBox, corner2YBox, corner2ZBox)) {
+                if (box != null) {
+                    box.setTextColor(0xE0E0E0);
+                }
+            }
         }
+
+        return soundValid && repeatValid && volumeValid && coordsValid;
     }
 
-    private void save() {
-        Integer repeatTick = parsePositiveInt(repeatTickBox.getValue());
-        Float volumePercent = parsePositiveFloat(volumeBox.getValue());
+    @Override
+    protected void onSave() {
+        Integer repeatTick = parsePositiveInt(repeatTickText);
+        Float volumePercent = parsePositiveFloat(volumeText);
         if (repeatTick == null || volumePercent == null) {
             return;
         }
 
         BlockPos corner1 = initialCorner1;
         BlockPos corner2 = initialCorner2;
-        if (limitRangeCheckbox.selected()) {
-            corner1 = parseBlockPos(corner1Box.getValue());
-            corner2 = parseBlockPos(corner2Box.getValue());
-            if (corner1 == null || corner2 == null) {
+        if (limitRange) {
+            Integer x1 = parseInt(corner1XText);
+            Integer y1 = parseInt(corner1YText);
+            Integer z1 = parseInt(corner1ZText);
+            Integer x2 = parseInt(corner2XText);
+            Integer y2 = parseInt(corner2YText);
+            Integer z2 = parseInt(corner2ZText);
+            if (x1 == null || y1 == null || z1 == null || x2 == null || y2 == null || z2 == null) {
                 return;
             }
+            corner1 = new BlockPos(x1, y1, z1);
+            corner2 = new BlockPos(x2, y2, z2);
         }
 
         NeoForgeNetworking.sendToServer(new SoundLooperSavePayload(
                 blockPos,
                 corner1,
                 corner2,
-                soundIdBox.getValue().trim(),
+                soundIdText.trim(),
                 soundCategory,
                 repeatTick,
                 volumePercent / 100F,
-                needRedstoneCheckbox.selected(),
-                limitRangeCheckbox.selected()));
-        onClose();
+                needRedstone,
+                limitRange));
     }
 
-    private static String formatBlockPos(BlockPos blockPos) {
-        return blockPos.getX() + ", " + blockPos.getY() + ", " + blockPos.getZ();
+    private static boolean validateCoordBox(EditBox box, String text) {
+        boolean valid = parseInt(text) != null;
+        if (box != null) {
+            box.setTextColor(valid ? 0xE0E0E0 : 0xFF7777);
+        }
+        return valid;
+    }
+
+    private static Integer parseInt(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     private static Integer parsePositiveInt(String value) {
-        try {
-            int parsed = Integer.parseInt(value.trim());
-            return parsed <= 0 ? null : parsed;
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
+        Integer parsed = parseInt(value);
+        return parsed == null || parsed <= 0 ? null : parsed;
     }
 
     private static Float parsePositiveFloat(String value) {
+        if (value == null) {
+            return null;
+        }
         try {
             float parsed = Float.parseFloat(value.trim());
             return Float.isFinite(parsed) && parsed > 0 && parsed <= 1600 ? parsed : null;
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
-    }
-
-    private static BlockPos parseBlockPos(String value) {
-        String[] parts = value.split(",");
-        if (parts.length != 3) {
-            return null;
-        }
-
-        try {
-            int x = Integer.parseInt(parts[0].trim());
-            int y = Integer.parseInt(parts[1].trim());
-            int z = Integer.parseInt(parts[2].trim());
-            return new BlockPos(x, y, z);
         } catch (NumberFormatException ignored) {
             return null;
         }
